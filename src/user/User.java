@@ -15,29 +15,47 @@ public class User {
 	protected UUID uuid;
 	protected byte[] derivedKey;
 	protected byte[] salt;
+	protected String token;
 
 	private static final SecureRandom secureRandom = new SecureRandom();
 	private static final Base64.Encoder base64Encoder = Base64.getUrlEncoder();
 
-	public static String generateNewToken() {
+	public static String generateToken() {
 		byte[] randomBytes = new byte[24];
 		secureRandom.nextBytes(randomBytes);
 		return base64Encoder.encodeToString(randomBytes);
+	}
+	public static void EncryptPassword(String password, byte[] salt, byte[] derivedKey) throws NoSuchAlgorithmException, InvalidKeySpecException {
+		PBEKeySpec spec = new PBEKeySpec(password.toCharArray(), salt, 65536, 256);
+		SecretKeyFactory skf = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256");
+		byte[] hash = skf.generateSecret(spec).getEncoded();
+		System.arraycopy(hash, 0, derivedKey, 0, hash.length);
 	}
 
 	public User (String username, String nickname, String password) {
 		this.username = username;
 		this.nickname = nickname;
 		this.uuid = UUID.randomUUID();
+		salt = new byte[16];
+		secureRandom.nextBytes(salt);
+		derivedKey = new byte[32];
 		try {
-			SecureRandom random = new SecureRandom();
-			salt = new byte[16];
-			random.nextBytes(salt);
-			PBEKeySpec spec = new PBEKeySpec(password.toCharArray(), salt, 65536, 128);
-			SecretKeyFactory skf = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA1");
-			derivedKey = skf.generateSecret(spec).getEncoded();
+			EncryptPassword(password, salt, derivedKey);
 		} catch (NoSuchAlgorithmException | InvalidKeySpecException e) {
 			e.printStackTrace();
 		}
+	}
+	public Object verify (String password) {
+		byte[] testDerivedKey = new byte[32];
+		try {
+			EncryptPassword(password, salt, testDerivedKey);
+		} catch (NoSuchAlgorithmException | InvalidKeySpecException e) {
+			e.printStackTrace();
+			return false;
+		}
+		if (Arrays.equals(derivedKey, testDerivedKey)) {
+			token = generateToken();
+			return token;
+		} else return false;
 	}
 }

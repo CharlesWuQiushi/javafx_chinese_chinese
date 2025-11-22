@@ -1,33 +1,24 @@
 package core;
 
-public class General extends Piece {
-	public General(Side side, Location location) {
-		super(side, location);
+public abstract class General extends Piece {
+	public General() {
+		super();
+		this.symbolBlack = '將';
+		this.symbolRed = '帥';
 	}
-	public General(Side side, int x, int y) {
-		super(side, x, y);
-	}
-
-	@Override
-	public char toSymbol () {
-		return side == Side.BLACK ? '將' : '帥';
-	}
-
-	@Override
-	public java.util.ArrayList<Location> legalDests(Board board) {
-		if (!board.at (x, y).equals (this)) {
-			return null;
-		}
+	static final General $ = new General() {};
+	
+	public java.util.ArrayList<Location> legalDests(PieceOnBoard pob) {
 		java.util.ArrayList<Location> dests = new java.util.ArrayList<>();
 		int delta[][] = {
 			{-1, 0}, {1, 0}, {0, -1}, {0, 1}
 		};
 		for (int[] dt : delta) {
-			int u = this.x + dt[0];
-			int v = this.y + dt[1];
-			if (Board.inPalaceBounds (this.side, u, v)) {
-				Piece p = board.at (u, v);
-				if (p == null || p.getSide() != this.side) {
+			int u = pob.x + dt[0];
+			int v = pob.y + dt[1];
+			if (Board.inPalaceBounds (pob.side, u, v)) {
+				PieceOnBoard p = pob.board.at (u, v);
+				if (p == null || p.getSide() != pob.side) {
 					dests.add (new Location (u, v));
 				}
 			}

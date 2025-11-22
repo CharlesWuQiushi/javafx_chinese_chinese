@@ -2,22 +2,30 @@ package core;
 
 public class Move {
 
-	protected Piece piece;
-	protected Location dest;
-	protected Piece captured;
+	protected Piece piece, captured;
+	protected Side side;
+	protected Location from, to;
 
-	public Move(Piece piece, Location dest, Piece captured) {
+	public Move(Piece piece, Side side, Location from, Location to, Piece captured) {
 		this.piece = piece;
-		this.dest = dest;
+		this.side = side;
+		this.from = from;
+		this.to = to;
 		this.captured = captured;
 	}
 
 	public Piece getPiece() {
 		return piece;
 	}
-	public Location getDest() {
-		return dest;
+	public Side getSide() {
+		return side;
 	}
+    public Location getFrom() {
+        return from;
+    }
+    public Location getTo() {
+        return to;
+    }
 	public Piece getCaptured() {
 		return captured;
 	}
@@ -30,21 +38,19 @@ public class Move {
 		return toString(isChn, null);
 	}
 	public String toString(boolean isChn, Piece[] onboardPieces) {
-		if (piece == null || dest == null) {
+		if (piece == null || to == null) {
 			return "";
 		}
-		Location from = piece.getLocation();
 		int fx = from.x, fy = from.y;
-		int tx = dest.x, ty = dest.y;
+		int tx = to.x, ty = to.y;
 		int dy = ty - fy;
-		Side side = piece.getSide();
 
-		int fromFile = fileNumberForSide(side, fx);
-		int toFile = fileNumberForSide(side, tx);
+		int fromFile = fileNumberForSide(this.side, fx);
+		int toFile = fileNumberForSide(this.side, tx);
 
 		boolean horizontal = (fy == ty);
 		boolean vertical = (fx == tx);
-		boolean forward = side == Side.RED ? dy < 0 : dy > 0;
+		boolean forward = this.side == Side.RED ? dy < 0 : dy > 0;
 
 		// TODO
 
@@ -66,7 +72,6 @@ public class Move {
 		return '无';
 	}
 	private static char englishAbbr(Piece p) {
-		if (p == null) return '?';
 		if (p instanceof General) return 'G';
 		if (p instanceof Advisor) return 'A';
 		if (p instanceof Elephant) return 'E';
@@ -74,6 +79,6 @@ public class Move {
 		if (p instanceof Chariot) return 'R';
 		if (p instanceof Cannon) return 'C';
 		if (p instanceof Soldier) return 'S';
-		return p.toSymbol();
+		return '?';
 	}
 }
