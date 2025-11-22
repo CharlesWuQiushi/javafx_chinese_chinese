@@ -1,5 +1,8 @@
 package core;
 
+import java.util.ArrayList;
+import java.util.Objects;
+
 public class Board {
     final public static int WIDTH = 9;
     final public static int HEIGHT = 10;
@@ -8,58 +11,61 @@ public class Board {
     final public static int PALACE_RIGHT = 5;
     final public static int PALACE_HEIGHT = 3;
 
-    protected Piece[][] board;
-    protected Piece[] onboardPieces;
+    protected PieceOnBoard[][] board;
+    protected PieceOnBoard[] onboardPieces;
 
     public Board () {
-        this.board = new Piece[9][10];
-        board[0][0] = new Chariot(Side.BLACK, 0, 0);
-        board[1][0] = new Horse(Side.BLACK, 1, 0);
-        board[2][0] = new Elephant(Side.BLACK, 2, 0);
-        board[3][0] = new Advisor(Side.BLACK, 3, 0);
-        board[4][0] = new General(Side.BLACK, 4, 0);
-        board[5][0] = new Advisor(Side.BLACK, 5, 0);
-        board[6][0] = new Elephant(Side.BLACK, 6, 0);
-        board[7][0] = new Horse(Side.BLACK, 7, 0);
-        board[8][0] = new Chariot(Side.BLACK, 8, 0);
-
-        board[1][2] = new Cannon(Side.BLACK, 1, 2);
-        board[7][2] = new Cannon(Side.BLACK, 7, 2);
-
-        board[0][3] = new Soldier(Side.BLACK, 0, 3);
-        board[2][3] = new Soldier(Side.BLACK, 2, 3);
-        board[4][3] = new Soldier(Side.BLACK, 4, 3);
-        board[6][3] = new Soldier(Side.BLACK, 6, 3);
-        board[8][3] = new Soldier(Side.BLACK, 8, 3);
-
-        board[0][9] = new Chariot(Side.RED, 0, 9);
-        board[1][9] = new Horse(Side.RED, 1, 9);
-        board[2][9] = new Elephant(Side.RED, 2, 9);
-        board[3][9] = new Advisor(Side.RED, 3, 9);
-        board[4][9] = new General(Side.RED, 4, 9);
-        board[5][9] = new Advisor(Side.RED, 5, 9);
-        board[6][9] = new Elephant(Side.RED, 6, 9);
-        board[7][9] = new Horse(Side.RED, 7, 9);
-        board[8][9] = new Chariot(Side.RED, 8, 9);
-
-        board[1][7] = new Cannon(Side.RED, 1, 7);
-        board[7][7] = new Cannon(Side.RED, 7, 7);
-
-        board[0][6] = new Soldier(Side.RED, 0, 6);
-        board[2][6] = new Soldier(Side.RED, 2, 6);
-        board[4][6] = new Soldier(Side.RED, 4, 6);
-        board[6][6] = new Soldier(Side.RED, 6, 6);
-        board[8][6] = new Soldier(Side.RED, 8, 6);
+        this.board = new PieceOnBoard[9][10];
     }
 
-    public Piece at (int x, int y) {
+    public void init () {
+        board[0][0] = new PieceOnBoard (this, Chariot.$, Side.BLACK, 0, 0);
+        board[1][0] = new PieceOnBoard (this, Horse.$, Side.BLACK, 1, 0);
+        board[2][0] = new PieceOnBoard (this, Elephant.$, Side.BLACK, 2, 0);
+        board[3][0] = new PieceOnBoard (this, Advisor.$, Side.BLACK, 3, 0);
+        board[4][0] = new PieceOnBoard (this, General.$, Side.BLACK, 4, 0);
+        board[5][0] = new PieceOnBoard (this, Advisor.$, Side.BLACK, 5, 0);
+        board[6][0] = new PieceOnBoard (this, Elephant.$, Side.BLACK, 6, 0);
+        board[7][0] = new PieceOnBoard (this, Horse.$, Side.BLACK, 7, 0);
+        board[8][0] = new PieceOnBoard (this, Chariot.$, Side.BLACK, 8, 0);
+
+        board[1][2] = new PieceOnBoard (this, Cannon.$, Side.BLACK, 1, 2);
+        board[7][2] = new PieceOnBoard (this, Cannon.$, Side.BLACK, 7, 2);
+
+        board[0][3] = new PieceOnBoard (this, Soldier.$, Side.BLACK, 0, 3);
+        board[2][3] = new PieceOnBoard (this, Soldier.$, Side.BLACK, 2, 3);
+        board[4][3] = new PieceOnBoard (this, Soldier.$, Side.BLACK, 4, 3);
+        board[6][3] = new PieceOnBoard (this, Soldier.$, Side.BLACK, 6, 3);
+        board[8][3] = new PieceOnBoard (this, Soldier.$, Side.BLACK, 8, 3);
+
+        board[0][9] = new PieceOnBoard (this, Chariot.$, Side.RED, 0, 9);
+        board[1][9] = new PieceOnBoard (this, Horse.$, Side.RED, 1, 9);
+        board[2][9] = new PieceOnBoard (this, Elephant.$, Side.RED, 2, 9);
+        board[3][9] = new PieceOnBoard (this, Advisor.$, Side.RED, 3, 9);
+        board[4][9] = new PieceOnBoard (this, General.$, Side.RED, 4, 9);
+        board[5][9] = new PieceOnBoard (this, Advisor.$, Side.RED, 5, 9);
+        board[6][9] = new PieceOnBoard (this, Elephant.$, Side.RED, 6, 9);
+        board[7][9] = new PieceOnBoard (this, Horse.$, Side.RED, 7, 9);
+        board[8][9] = new PieceOnBoard (this, Chariot.$, Side.RED, 8, 9);
+
+        board[1][7] = new PieceOnBoard (this, Cannon.$, Side.RED, 1, 7);
+        board[7][7] = new PieceOnBoard (this, Cannon.$, Side.RED, 7, 7);
+
+        board[0][6] = new PieceOnBoard (this, Soldier.$, Side.RED, 0, 6);
+        board[2][6] = new PieceOnBoard (this, Soldier.$, Side.RED, 2, 6);
+        board[4][6] = new PieceOnBoard (this, Soldier.$, Side.RED, 4, 6);
+        board[6][6] = new PieceOnBoard (this, Soldier.$, Side.RED, 6, 6);
+        board[8][6] = new PieceOnBoard (this, Soldier.$, Side.RED, 8, 6);
+    }
+
+    public PieceOnBoard at (int x, int y) {
         if (board.length <= x || board[x].length <= y) return null;
         return board[x][y];
     }
-    public Piece at (Location loc) {
+    public PieceOnBoard at (Location loc) {
         return at (loc.x, loc.y);
     }
-    public Piece[][] getBoard () {
+    public PieceOnBoard[][] getBoard () {
         return board;
     }
 
@@ -95,16 +101,31 @@ public class Board {
         return inPalaceBounds (side, new Location (x, y));
     }
 
-    public Object move (Piece piece, Location dest) {
-        if (!at (piece.getLocation()).equals (piece)) {
-            return Boolean.FALSE;
+    public Board copy () {
+        Board _board = new Board ();
+        for (int x = 0; x < WIDTH; x++) {
+            for (int y = 0; y < HEIGHT; y++) {
+                PieceOnBoard pob = this.at (x, y);
+                if (pob != null) {
+                    _board.board[x][y] = pob.cloneToBoard(_board);
+                }
+            }
         }
-        if (!piece.legalDests(this).contains(dest)) {
-            return Boolean.FALSE;
-        }
-        Move result = new Move(piece, dest, at (dest));
+        return _board;
+    }
+    public Object move (PieceOnBoard piece, Location dest) {
+        if (piece == null || piece.board != this || dest == null)
+            return false;
+        var legalDests = piece.legalDests();
+        if (!legalDests.contains (dest))
+            return false;
+        PieceOnBoard captured = at (dest);
+        Location from = piece.getLoc();
         board[piece.x][piece.y] = null;
+        piece.x = dest.x;
+        piece.y = dest.y;
         board[dest.x][dest.y] = piece;
-        return result;
+        return new Move (piece.getPieceT(), piece.side, from,
+            dest, captured != null ? captured.getPieceT() : null);
     }
 }

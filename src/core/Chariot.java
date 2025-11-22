@@ -2,39 +2,30 @@ package core;
 
 import java.util.ArrayList;
 
-public class Chariot extends Piece {
+public abstract class Chariot extends Piece {
 
-    public Chariot(Side side, Location location) {
-        super(side, location);
+    public Chariot () {
+        super();
+        this.symbolBlack = '車';
+        this.symbolRed = '俥';
     }
-    public Chariot(Side side, int x, int y) {
-        super(side, x, y);
-    }
+	static final Chariot $ = new Chariot() {};
 
-    @Override
-    public char toSymbol () {
-        return side == Side.BLACK ? '車' : '俥';
-    }
-
-    @Override
-    public ArrayList<Location> legalDests(Board board) {
-        if (!board.at (x, y).equals (this)) {
-            return null;
-        }
+    public ArrayList<Location> legalDests(PieceOnBoard pob) {
         ArrayList<Location> dests = new ArrayList<>();
         int u, v;
         int delta[][] = {
             {-1, 0}, {1, 0}, {0, -1}, {0, 1}
         };
         for (int[] dt : delta) {
-            u = this.x + dt[0];
-            v = this.y + dt[1];
+            u = pob.x + dt[0];
+            v = pob.y + dt[1];
             while (Board.inBounds(u, v)) {
-                Piece p = board.at (u, v);
+                PieceOnBoard p = pob.board.at (u, v);
                 if (p == null) {
                     dests.add (new Location (u, v));
                 } else {
-                    if (p.getSide() != this.side) {
+                    if (p.getSide() != pob.side) {
                         dests.add (new Location (u, v));
                     }
                     break;
