@@ -1,5 +1,7 @@
 package core;
 
+import java.util.List;
+
 public class Board {
     final public static int WIDTH = 9;
     final public static int HEIGHT = 10;
@@ -96,7 +98,7 @@ public class Board {
     }
 
     public Object move (Piece piece, Location dest) {
-        if (!at (piece.getLocation()).equals (piece)) {
+        /* if (!at (piece.getLocation()).equals (piece)) {
             return Boolean.FALSE;
         }
         if (!piece.legalDests(this).contains(dest)) {
@@ -105,6 +107,34 @@ public class Board {
         Move result = new Move(piece, dest, at (dest));
         board[piece.x][piece.y] = null;
         board[dest.x][dest.y] = piece;
-        return result;
+        return result;*/
+        if (!at (piece.getLocation()).equals (piece)) {
+            return Boolean.FALSE;
+        }
+        List<Location> legalDests = piece.legalDests(this);
+        if (legalDests == null || !legalDests.contains(dest)) {
+            return Boolean.FALSE;
+        }
+        int fromX = piece.x;
+        int fromY = piece.y;
+        int toX = dest.x;
+        int toY = dest.y;
+
+        // 检查目标位置是否有棋子（被吃的棋子）
+        Piece captured = board[toX][toY];
+
+        // 执行移动：更新棋子位置
+        board[fromX][fromY] = null;
+        board[toX][toY] = piece;
+        piece.x = toX;
+        piece.y = toY;
+
+        // 如果有被吃的棋子，标记为死亡（可选）
+        if (captured != null) {
+            captured.alive = false;
+        }
+
+        // 返回移动结果（包含被吃的棋子）
+        return new Move(piece, dest, captured);
     }
 }

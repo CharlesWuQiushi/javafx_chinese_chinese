@@ -4,9 +4,10 @@ import java.util.ArrayList;
 import java.util.Objects;
 
 public abstract class Piece {
-    protected int x, y;
+    public int x;
+    public int y;
     protected Side side;
-    protected boolean alive;
+    public boolean alive;
 
     Piece (Side side, Location location) {
         this.x = location.x;
