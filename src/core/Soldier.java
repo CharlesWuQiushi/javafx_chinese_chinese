@@ -21,8 +21,8 @@ public class Soldier extends Piece {
 		java.util.ArrayList<Location> dests = new java.util.ArrayList<>();
 		int forward = (this.side == Side.RED) ? -1 : 1;
 
-		int u = this.x + forward;
-		int v = this.y;
+		int u = this.x ;
+		int v = this.y+forward;
 		if (Board.inBounds(u, v)) {
 			Piece p = board.at (u, v);
 			if (p == null || p.getSide() != this.side) {
