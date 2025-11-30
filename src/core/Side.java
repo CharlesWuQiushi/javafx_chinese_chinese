@@ -1,5 +1,9 @@
 package core;
 
 public enum Side {
-    BLACK, RED
+    BLACK, RED;
+
+    public Side opposite() {
+        return this == BLACK ? RED : BLACK;
+    }
 }

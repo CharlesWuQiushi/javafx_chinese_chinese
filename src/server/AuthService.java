@@ -2,7 +2,6 @@ package server;
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import user.User;
 import java.util.UUID;
 
 /**
@@ -26,7 +25,7 @@ public class AuthService {
         Object v = u.verify(password);
         if (v instanceof String) {
             String token = (String) v;
-            tokenToUuid.put(token, u.uuid);
+            tokenToUuid.put(token, u.getUserID());
             return token;
         }
         return null;

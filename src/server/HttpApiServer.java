@@ -90,7 +90,7 @@ public class HttpApiServer {
             java.util.UUID oppUuid = null;
             if (opp != null && !opp.isEmpty()) oppUuid = UUID.fromString(opp);
             session.Session s = session.SessionManager.createSession(uid, oppUuid);
-            String resp = "{" + "\"ok\":true,\"session_id\":\"" + s.sessionID.toString() + "\"}";
+            String resp = "{" + "\"ok\":true,\"session_id\":\"" + s.getSessionID().toString() + "\"}";
             sendJson(ex, resp);
         }
     }

@@ -3,17 +3,13 @@ package core;
 import java.util.ArrayList;
 
 public class Horse extends Piece {
-	public Horse () {
-		super();
-		this.symbolBlack = '馬';
-		this.symbolRed = '马';
+	private Horse () {
+		super('馬', '傌', 'h', 'H', 2, false);
     }
-	static final Horse $ = new Horse() {};
-	
-	public ArrayList<Location> legalDests(PieceOnBoard pob) {
-		if (!pob.board.at (pob.x, pob.y).equals (pob)) {
-			return null;
-		}
+	public static final Horse $ = new Horse();
+
+	@Override
+	protected ArrayList<Location> legalDests(PieceOnBoard pob) {
 		ArrayList<Location> dests = new ArrayList<>();
 		int delta[][] = {
 			{-2, -1}, {-2, 1}, {2, -1}, {2, 1},

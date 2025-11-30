@@ -4,10 +4,26 @@ import java.util.ArrayList;
 import java.util.Objects;
 
 public abstract class Piece {
-    protected static char symbolRed, symbolBlack;
+    protected static char symbolRed, symbolBlack, engSymbolRed, engSymbolBlack;
+    public static final int TOTAL_TYPE_COUNT = 7;
+    public final int COUNT_PER_SIDE;
+    public final boolean IS_LINEAR;
 
-    public abstract ArrayList<Location> legalDests (PieceOnBoard pob);
-    public static char toSymbol (Side side) {
-        return side == Side.BLACK ? symbolBlack : symbolRed;
+    protected abstract ArrayList<Location> legalDests (PieceOnBoard pob);
+    protected char toSymbol (Side side) {
+        return toSymbol(side, true);
+    }
+    protected char toSymbol (Side side, boolean isChn) {
+        return side == Side.BLACK
+            ? (isChn ? symbolBlack : engSymbolBlack)
+            : (isChn ? symbolRed : engSymbolRed);
+    }
+    Piece (char symbolBlack, char symbolRed, char engSymbolBlack, char engSymbolRed, int countPerSide, boolean isLinear) {
+        this.symbolBlack = symbolBlack;
+        this.symbolRed = symbolRed;
+        this.engSymbolBlack = engSymbolBlack;
+        this.engSymbolRed = engSymbolRed;
+        this.COUNT_PER_SIDE = countPerSide;
+        this.IS_LINEAR = isLinear;
     }
 }

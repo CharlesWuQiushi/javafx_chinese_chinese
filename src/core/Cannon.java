@@ -2,16 +2,15 @@ package core;
 
 import java.util.ArrayList;
 
-public abstract class Cannon extends Piece {
+public class Cannon extends Piece {
 
-	public Cannon () {
-		super();
-		this.symbolBlack = '砲';
-		this.symbolRed = '炮';
+	private Cannon () {
+		super('砲', '炮', 'c', 'C', 2, true);
     }
-	static final Cannon $ = new Cannon() {};
+	public static final Cannon $ = new Cannon();
 
-	public ArrayList<Location> legalDests(PieceOnBoard pob) {
+	@Override
+	protected ArrayList<Location> legalDests(PieceOnBoard pob) {
 		ArrayList<Location> dests = new ArrayList<>();
 		int u, v;
 		int delta[][] = {

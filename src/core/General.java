@@ -1,15 +1,16 @@
 package core;
 
-public abstract class General extends Piece {
-	public General() {
-		super();
-		this.symbolBlack = '將';
-		this.symbolRed = '帥';
+import java.util.ArrayList;
+
+public class General extends Piece {
+	private General() {
+		super('將', '帥', 'k', 'K', 1, true);
 	}
-	static final General $ = new General() {};
-	
-	public java.util.ArrayList<Location> legalDests(PieceOnBoard pob) {
-		java.util.ArrayList<Location> dests = new java.util.ArrayList<>();
+	public static final General $ = new General();
+
+	@Override
+	protected ArrayList<Location> legalDests(PieceOnBoard pob) {
+		ArrayList<Location> dests = new ArrayList<>();
 		int delta[][] = {
 			{-1, 0}, {1, 0}, {0, -1}, {0, 1}
 		};
@@ -23,6 +24,19 @@ public abstract class General extends Piece {
 				}
 			}
 		}
+
+		// 将帅对脸，可飞将。
+		var locs = pob.board.findLocation($, pob.side.opposite());
+		if (locs.isEmpty()) return dests;
+		var loc = locs.get (0);
+		if (loc.x != pob.x) return dests;
+		boolean blocked = false;
+		int y1 = Math.min (loc.y, pob.y);
+		int y2 = Math.max (loc.y, pob.y);
+		for (int y = y1 + 1; y < y2; y++)
+			if (pob.board.at (pob.x, y) != null)
+				return dests;
+		dests.add (loc);
 		return dests;
 	}
 }

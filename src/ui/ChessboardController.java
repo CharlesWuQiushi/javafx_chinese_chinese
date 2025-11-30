@@ -12,22 +12,21 @@ import javafx.scene.control.Alert;
 import session.Session;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 public class ChessboardController {
 
     @FXML private GridPane chessboardGrid;
 
-    private Board board;
     private Session session;
-    private Piece selectedPiece;
+    private PieceOnBoard selectedPiece;
     private int selectedRow = -1;
     private int selectedCol = -1;
     private List<ImageView> highlightViews = new ArrayList<>();
 
     @FXML
     public void initialize() {
-        board = new Board();
-        session = new Session();
+        session = new Session(UUID.randomUUID(), UUID.randomUUID(), Board.INITIAL_CODE, false, 0);
         addChessboardBackground();
         setupCellListeners();
         setupChessboard();
@@ -42,7 +41,6 @@ public class ChessboardController {
         chessboardGrid.setPrefHeight(600+550);
     }
 
-
     private void setupChessboard() {
         chessboardGrid.getChildren().removeIf(node -> {
             if (node instanceof ImageView) {
@@ -53,14 +51,14 @@ public class ChessboardController {
 
         });
 
-
+        Board board = session.getBoard();
         for (int row = 0; row < Board.HEIGHT; row++) {
             for (int col = 0; col < Board.WIDTH; col++) {
-                Piece piece = board.at(col, row);
-                if (piece != null&&piece.isAlive()) {
-                    ImageView pieceView = createPieceView(piece);
+                PieceOnBoard pob = board.at(col, row);
+                if (pob != null) {
+                    ImageView pieceView = createPieceView(pob);
                     chessboardGrid.add(pieceView, col, row);
-                    addPieceClickListener(pieceView, piece, row, col);
+                    addPieceClickListener(pieceView, pob, row, col);
                 }
             }
         }
@@ -81,17 +79,17 @@ public class ChessboardController {
         }
     }
 
-    private ImageView createPieceView(Piece piece) {
-        ResID resId = getPieceResId(piece);
+    private ImageView createPieceView(PieceOnBoard pob) {
+        ResID resId = getPieceResId(pob);
         ImageView view = new ImageView(ResourcesManager.getInstance().get_image(resId));
         view.setFitWidth(50);
         view.setFitHeight(50);
         return view;
     }
 
-    private ResID getPieceResId(Piece piece) {
-        String className = piece.getClass().getSimpleName();
-        if (piece.getSide() == Side.RED) {
+    private ResID getPieceResId(PieceOnBoard pob) {
+        String className = pob.getPieceTypeName ();
+        if (pob.getSide() == Side.RED) {
             switch (className) {
                 case "General": return ResID.rA;
                 case "Advisor": return ResID.rB;
@@ -115,18 +113,18 @@ public class ChessboardController {
         return null;
     }
 
-    private void addPieceClickListener(ImageView view, Piece piece, int row, int col) {
+    private void addPieceClickListener(ImageView view, PieceOnBoard pob, int row, int col) {
         view.setOnMouseClicked(e -> {
-            if (piece.getSide() == session.getTurn()) {
-                selectPiece(piece, row, col);
+            if (pob.getSide() == session.getCurrentSide()) {
+                selectPiece(pob, row, col);
             }
             e.consume();
         });
     }
 
-    private void selectPiece(Piece piece, int row, int col) {
+    private void selectPiece(PieceOnBoard pob, int row, int col) {
         clearHighlights();
-        selectedPiece = piece;
+        selectedPiece = pob;
         selectedRow = row;
         selectedCol = col;
 
@@ -134,16 +132,20 @@ public class ChessboardController {
         chessboardGrid.add(selectFrame, col, row);
         highlightViews.add(selectFrame);
 
-        showPossibleMoves(piece);
+        showPossibleMoves(pob);
     }
 
-    private void showPossibleMoves(Piece piece) {
-        List<Location> moves = piece.legalDests(board);
-        for (Location loc : moves) {
-            ImageView moveFrame = createHighlight(ResID.reachable_frame);
-            chessboardGrid.add(moveFrame, loc.x, loc.y);
-            highlightViews.add(moveFrame);
-        }
+    private void showPossibleMoves(PieceOnBoard pob) {
+        var moves = pob.legalMoves();
+        // TODO: 现在每个MoveOnBoard都包含boardCode和verdict。
+        // 应该根据verdict的不同（如走完这一步会继续对局/将军/将死/困毙/送将）改变格子颜色，
+        // 同时点击这些禁手棋的格子会类似弹窗警告。
+
+        // for (var m : moves) {
+        //     ImageView moveFrame = createHighlight(ResID.reachable_frame);
+        //     chessboardGrid.add(moveFrame, m.to.getX(), m.to.getY());
+        //     highlightViews.add(moveFrame);
+        // }
     }
 
     private ImageView createHighlight(ResID resId) {
@@ -156,21 +158,24 @@ public class ChessboardController {
     private void handleCellClick(int row, int col) {
         if (selectedPiece == null) return;
 
-        Location dest = new Location(col, row);
-        Piece targetPiece = board.at(dest);
-        if (targetPiece != null && targetPiece.getSide() == selectedPiece.getSide()) {
-            selectPiece(targetPiece, row, col);
-            return;
-        }
+        // TODO: 重写。session.move() 只能传入合法的 MoveOnBoard
+        // 也就是boardCode相符的，并返回 MoveOnBoardNotated。
+        // 这些MoveOnBoard应该是从showPossibleMoves里获取的。
 
-        Object result = session.move(selectedPiece, dest);
+        // Location dest = new Location(col, row);
+        // PieceOnBoard targetPiece = session.getBoard().at(dest);
+        // if (targetPiece != null && targetPiece.getSide() == selectedPiece.getSide()) {
+        //     selectPiece(targetPiece, row, col);
+        //     return;
+        // }
 
-        if (result instanceof Move) {
-            board = session.getCurrentBoard();
-            clearHighlights();
-            setupChessboard();
-            checkGameOver();
-        }
+        // Object result = session.move(selectedPiece, dest);
+
+        // if (result instanceof Move) {
+        //     clearHighlights();
+        //     setupChessboard();
+        //     checkGameOver();
+        // }
     }
 
     private void clearHighlights() {
@@ -180,19 +185,19 @@ public class ChessboardController {
     }
 
     private void checkGameOver() {
-        boolean redAlive = false, blackAlive = false;
-        for (int row = 0; row < Board.HEIGHT; row++) {
-            for (int col = 0; col < Board.WIDTH; col++) {
-                Piece p = board.at(col, row);
-                if (p instanceof General) {
-                    if (p.getSide() == Side.RED) redAlive = true;
-                    else blackAlive = true;
-                }
-            }
-        }
+        // boolean redAlive = false, blackAlive = false;
+        // for (int row = 0; row < Board.HEIGHT; row++) {
+        //     for (int col = 0; col < Board.WIDTH; col++) {
+        //         PieceOnBoard pob = session.getBoard().at(col, row);
+        //         if (pob != null && pob.getPieceTypeName ().equals("General")) {
+        //             if (pob.getSide() == Side.RED) redAlive = true;
+        //             else blackAlive = true;
+        //         }
+        //     }
+        // }
 
-        if (!redAlive) showAlert("游戏结束", "黑方胜利！红方帅被吃掉");
-        else if (!blackAlive) showAlert("游戏结束", "红方胜利！黑方将被吃掉");
+        // if (!redAlive) showAlert("游戏结束", "黑方胜利！红方帅被吃掉");
+        // else if (!blackAlive) showAlert("游戏结束", "红方胜利！黑方将被吃掉");
     }
 
     private void showAlert(String title, String msg) {
@@ -205,19 +210,17 @@ public class ChessboardController {
 
     @FXML
     public void handleRestart(ActionEvent e) {
-        board = new Board();
-        session = new Session();
+        session = new Session(UUID.randomUUID(), UUID.randomUUID(), Board.INITIAL_CODE, false, 0);
         clearHighlights();
         setupChessboard();
     }
 
     @FXML
     public void handleUndo(ActionEvent e) {
-        if (session.undo()) {
-            board = session.getCurrentBoard();
-            clearHighlights();
-            setupChessboard();
-        }
+        // if (session.undo()) {
+        //     clearHighlights();
+        //     setupChessboard();
+        // }
     }
 
     @FXML
