@@ -1,10 +1,10 @@
 package ui;
 
-import user.User;
 import javafx.fxml.FXML;
 import javafx.scene.control.Alert;
 import javafx.scene.control.PasswordField;
 import javafx.scene.control.TextField;
+import server.User;
 
 public class RegisterController {
     @FXML private TextField usernameField;

@@ -2,16 +2,15 @@ package core;
 
 import java.util.ArrayList;
 
-public abstract class Elephant extends Piece {
+public class Elephant extends Piece {
 
-    public Elephant() {
-		super();
-		this.symbolBlack = '象';
-		this.symbolRed = '相';
+    private Elephant() {
+		super('象', '相', 'e', 'E', 2, false);
     }
-	static final Elephant $ = new Elephant() {};
+	public static final Elephant $ = new Elephant();
 	
-	public ArrayList<Location> legalDests(PieceOnBoard pob) {
+	@Override
+	protected ArrayList<Location> legalDests(PieceOnBoard pob) {
 		ArrayList<Location> dests = new ArrayList<>();
 		int delta[][] = {
 			{-2, -2}, {-2, 2}, {2, -2}, {2, 2}

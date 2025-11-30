@@ -1,140 +1,208 @@
 package core;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
+
+import session.Session;
 
 public class Board {
-    final public static int WIDTH = 9;
-    final public static int HEIGHT = 10;
-    final public static int SIDE_HEIGHT = 5;
-    final public static int PALACE_LEFT = 3;
-    final public static int PALACE_RIGHT = 5;
-    final public static int PALACE_HEIGHT = 3;
+	final public static int WIDTH = 9;
+	final public static int HEIGHT = 10;
+	final public static int SIDE_HEIGHT = 5;
+	final public static int PALACE_LEFT = 3;
+	final public static int PALACE_RIGHT = 5;
+	final public static int PALACE_HEIGHT = 3;
+	final public static int PIECES_PER_SIDE = 16;
 
-    protected Piece[][] board;
-    protected Piece[] onboardPieces;
+	public static final FENCode INITIAL_CODE = new FENCode (
+		"rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR w - - 0 1"
+	);
 
-    public Board () {
-        this.board = new Piece[9][10];
-        board[0][0] = new Chariot(Side.BLACK, 0, 0);
-        board[1][0] = new Horse(Side.BLACK, 1, 0);
-        board[2][0] = new Elephant(Side.BLACK, 2, 0);
-        board[3][0] = new Advisor(Side.BLACK, 3, 0);
-        board[4][0] = new General(Side.BLACK, 4, 0);
-        board[5][0] = new Advisor(Side.BLACK, 5, 0);
-        board[6][0] = new Elephant(Side.BLACK, 6, 0);
-        board[7][0] = new Horse(Side.BLACK, 7, 0);
-        board[8][0] = new Chariot(Side.BLACK, 8, 0);
+	protected PieceOnBoard[][] board;
+	protected PieceOnBoard[] redOnBoards, blackOnBoards;
+	protected FENCode code;
 
-        board[1][2] = new Cannon(Side.BLACK, 1, 2);
-        board[7][2] = new Cannon(Side.BLACK, 7, 2);
+	private boolean locked = false;
+	private Move enforcedMove = null;
+	private PieceOnBoard enforcedCaptured = null;
 
-        board[0][3] = new Soldier(Side.BLACK, 0, 3);
-        board[2][3] = new Soldier(Side.BLACK, 2, 3);
-        board[4][3] = new Soldier(Side.BLACK, 4, 3);
-        board[6][3] = new Soldier(Side.BLACK, 6, 3);
-        board[8][3] = new Soldier(Side.BLACK, 8, 3);
 
-        board[0][9] = new Chariot(Side.RED, 0, 9);
-        board[1][9] = new Horse(Side.RED, 1, 9);
-        board[2][9] = new Elephant(Side.RED, 2, 9);
-        board[3][9] = new Advisor(Side.RED, 3, 9);
-        board[4][9] = new General(Side.RED, 4, 9);
-        board[5][9] = new Advisor(Side.RED, 5, 9);
-        board[6][9] = new Elephant(Side.RED, 6, 9);
-        board[7][9] = new Horse(Side.RED, 7, 9);
-        board[8][9] = new Chariot(Side.RED, 8, 9);
+	public Board () {
+		this.board = new PieceOnBoard[WIDTH][HEIGHT];
+		this.blackOnBoards = new PieceOnBoard[PIECES_PER_SIDE];
+		this.redOnBoards = new PieceOnBoard[PIECES_PER_SIDE];
+		this.code = FENCode.EMPTY_CODE;
+	}
+	public Board (Board board) {
+		this.board = new PieceOnBoard[WIDTH][HEIGHT];
+		this.blackOnBoards = new PieceOnBoard[PIECES_PER_SIDE];
+		this.redOnBoards = new PieceOnBoard[PIECES_PER_SIDE];
+		int bcnt = 0, rcnt = 0;
+		for (int x = 0; x < WIDTH; x++) {
+			for (int y = 0; y < HEIGHT; y++) {
+				PieceOnBoard pob = board.at(x, y);
+				if (pob == null) continue;
+				this.board[x][y] = pob.cloneToBoard(this);
+				if (pob.getSide() == Side.BLACK) {
+					this.blackOnBoards[bcnt++] = this.board[x][y];
+				} else {
+					this.redOnBoards[rcnt++] = this.board[x][y];
+				}
+			}
+		}
+		this.code = board.code;
+	}
+	public Board (FENCode fen) {
+		fen.decodeToBoard (this);
+	}
+	public void init () {
+		INITIAL_CODE.decodeToBoard (this);
+	}
 
-        board[1][7] = new Cannon(Side.RED, 1, 7);
-        board[7][7] = new Cannon(Side.RED, 7, 7);
+	public PieceOnBoard at (int x, int y) {
+		if (!inBounds(x, y)) return null;
+		return board[x][y];
+	}
+	public PieceOnBoard at (Location loc) {
+		return at (loc.x, loc.y);
+	}
+	public PieceOnBoard[][] getBoard () {
+		return board;
+	}
+	public ArrayList<PieceOnBoard> getOnBoardPieces() {
+		ArrayList<PieceOnBoard> pieces = getOnBoardPieces(Side.RED);
+		pieces.addAll(getOnBoardPieces(Side.BLACK));
+		return pieces;
+	}
+	public ArrayList<PieceOnBoard> getOnBoardPieces(Side side) {
+		ArrayList<PieceOnBoard> pieces = new ArrayList<>();
+		for (var pob : getSidePiecesArray(side))
+			if (pob != null && pob.isAlive())
+				pieces.add(pob);
+		return pieces;
+	}
+	public PieceOnBoard[] getSidePiecesArray(Side side) {
+		return side == Side.RED ? redOnBoards : blackOnBoards;
+	}
+	public ArrayList<Location> findLocation (Piece T, Side side) {
+		ArrayList<Location> locs = new ArrayList <>();
+		for (int x = 0; x < WIDTH; x++) {
+			for (int y = 0; y < HEIGHT; y++) {
+				PieceOnBoard pob = at(x, y);
+				if (pob != null && pob.T == T && pob.side == side)
+					locs.add(new Location(x, y));
+			}
+		}
+		return locs;
+	}
 
-        board[0][6] = new Soldier(Side.RED, 0, 6);
-        board[2][6] = new Soldier(Side.RED, 2, 6);
-        board[4][6] = new Soldier(Side.RED, 4, 6);
-        board[6][6] = new Soldier(Side.RED, 6, 6);
-        board[8][6] = new Soldier(Side.RED, 8, 6);
-    }
 
-    public Piece at (int x, int y) {
-        if (board.length <= x || board[x].length <= y) return null;
-        return board[x][y];
-    }
-    public Piece at (Location loc) {
-        return at (loc.x, loc.y);
-    }
-    public Piece[][] getBoard () {
-        return board;
-    }
+	public static boolean inBounds (Location loc) {
+		return loc.x >= 0 && loc.x < WIDTH && loc.y >= 0 && loc.y < HEIGHT;
+	}
+	public static boolean inBounds (int x, int y) {
+		return inBounds(new Location(x, y));
+	}
+	public static boolean inSideBounds (Side side, Location loc) {
+		if (!inBounds (loc)) {
+			return false;
+		}
+		return side == Side.BLACK ? loc.y < SIDE_HEIGHT : loc.y >= HEIGHT - SIDE_HEIGHT;
+	}
+	public static boolean inSideBounds (Side side, int x, int y) {
+		return inSideBounds (side, new Location (x, y));
+	}
+	public static boolean inPalaceBounds (Side side, Location loc) {
+		if (!inBounds (loc)) {
+			return false;
+		}
+		if (loc.x < PALACE_LEFT || loc.x > PALACE_RIGHT) {
+			return false;
+		}
+		if (side == Side.BLACK) {
+			return loc.y < PALACE_HEIGHT;
+		} else {
+			return loc.y >= HEIGHT - PALACE_HEIGHT;
+		}
+	}
+	public static boolean inPalaceBounds (Side side, int x, int y) {
+		return inPalaceBounds (side, new Location (x, y));
+	}
 
-    public static boolean inBounds (Location loc) {
-        return loc.x >= 0 && loc.x < WIDTH && loc.y >= 0 && loc.y < HEIGHT;
-    }
-    public static boolean inBounds (int x, int y) {
-        return inBounds(new Location(x, y));
-    }
-    public static boolean inSideBounds (Side side, Location loc) {
-        if (!inBounds (loc)) {
-            return false;
-        }
-        return side == Side.BLACK ? loc.y < SIDE_HEIGHT : loc.y >= HEIGHT - SIDE_HEIGHT;
-    }
-    public static boolean inSideBounds (Side side, int x, int y) {
-        return inSideBounds (side, new Location (x, y));
-    }
-    public static boolean inPalaceBounds (Side side, Location loc) {
-        if (!inBounds (loc)) {
-            return false;
-        }
-        if (loc.x < PALACE_LEFT || loc.x > PALACE_RIGHT) {
-            return false;
-        }
-        if (side == Side.BLACK) {
-            return loc.y < PALACE_HEIGHT;
-        } else {
-            return loc.y >= HEIGHT - PALACE_HEIGHT;
-        }
-    }
-    public static boolean inPalaceBounds (Side side, int x, int y) {
-        return inPalaceBounds (side, new Location (x, y));
-    }
+	public ArrayList<MoveOnBoard> legalMoves () {
+		var moves = new ArrayList<MoveOnBoard>();
+		for (var row : board)
+			for (var pob : row) {
+				if (pob == null) continue;
+				var dests = pob.legalDests();
+				for (var d : dests)
+					moves.add (new MoveOnBoard (pob, d));
+			}
+		return moves;
+	}
 
-    public Object move (Piece piece, Location dest) {
-        /* if (!at (piece.getLocation()).equals (piece)) {
-            return Boolean.FALSE;
-        }
-        if (!piece.legalDests(this).contains(dest)) {
-            return Boolean.FALSE;
-        }
-        Move result = new Move(piece, dest, at (dest));
-        board[piece.x][piece.y] = null;
-        board[dest.x][dest.y] = piece;
-        return result;*/
-        if (!at (piece.getLocation()).equals (piece)) {
-            return Boolean.FALSE;
-        }
-        List<Location> legalDests = piece.legalDests(this);
-        if (legalDests == null || !legalDests.contains(dest)) {
-            return Boolean.FALSE;
-        }
-        int fromX = piece.x;
-        int fromY = piece.y;
-        int toX = dest.x;
-        int toY = dest.y;
+	public MoveOnBoardNotated move (MoveOnBoard mob) {
+		if (locked) {
+			throw new IllegalStateException ("Board is locked due to an enforced move. Withdraw the enforced move first.");
+		}
+		if (mob.boardCode != code) {
+			throw new IllegalArgumentException("Board code does not correspond to move's board code.");
+		}
+		var mobt = new MoveOnBoardNotated (at (mob.from), mob.to);
+		move (mob.from.x, mob.from.y, mob.to.x, mob.to.y);
+		code = new FENCode (this);
+		return mobt;
+	}
 
-        // 检查目标位置是否有棋子（被吃的棋子）
-        Piece captured = board[toX][toY];
+	private PieceOnBoard move (int fx, int fy, int tx, int ty) {
+		PieceOnBoard pob = at (fx, fy), captured = at (tx, ty);
+		board[tx][ty] = pob;
+		board[fx][fy] = null;
+		if (captured != null)
+			captured.alive = false;
+		pob.x = tx;
+		pob.y = ty;
+		return captured;
+	}
+	protected void enforcedMove (Move move) {
+		var fx = move.from.x;
+		var fy = move.from.y;
+		var tx = move.to.x;
+		var ty = move.to.y;
+		if (!inBounds(fx, fy) || !inBounds(tx, ty)) {
+			throw new IllegalArgumentException ("Move locations out of bounds.");
+		}
+		PieceOnBoard pob = at (fx, fy);
+		if (pob == null) {
+			throw new IllegalArgumentException ("No piece at the from location.");
+		}
+		if (move.piece != pob) {
+			throw new IllegalArgumentException ("Move piece does not match the piece on board.");
+		}
+		locked = true;
+		enforcedMove = move;
+		enforcedCaptured = move (fx, fy, tx, ty);
+	}
+	protected void withdrawEnforcedMove () {
+		if (enforcedMove == null) {
+			throw new IllegalStateException ("No enforced move to withdraw.");
+		}
+		var fx = enforcedMove.from.x;
+		var fy = enforcedMove.from.y;
+		var tx = enforcedMove.to.x;
+		var ty = enforcedMove.to.y;
+		move (tx, ty, fx, fy);
+		if (enforcedCaptured != null) {
+			enforcedCaptured.alive = true;
+			board[tx][ty] = enforcedCaptured;
+		}
+		locked = false;
+		enforcedMove = null;
+		enforcedCaptured = null;
+	}
 
-        // 执行移动：更新棋子位置
-        board[fromX][fromY] = null;
-        board[toX][toY] = piece;
-        piece.x = toX;
-        piece.y = toY;
-
-        // 如果有被吃的棋子，标记为死亡（可选）
-        if (captured != null) {
-            captured.alive = false;
-        }
-
-        // 返回移动结果（包含被吃的棋子）
-        return new Move(piece, dest, captured);
-    }
+	public Board clone () {
+		return new Board (this);
+	}
 }

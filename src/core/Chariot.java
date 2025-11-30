@@ -2,16 +2,14 @@ package core;
 
 import java.util.ArrayList;
 
-public abstract class Chariot extends Piece {
-
-    public Chariot () {
-        super();
-        this.symbolBlack = '車';
-        this.symbolRed = '俥';
+public class Chariot extends Piece {
+    private Chariot () {
+        super('車', '俥', 'r', 'R', 2, true);
     }
-	static final Chariot $ = new Chariot() {};
+	public static final Chariot $ = new Chariot();
 
-    public ArrayList<Location> legalDests(PieceOnBoard pob) {
+	@Override
+    protected ArrayList<Location> legalDests(PieceOnBoard pob) {
         ArrayList<Location> dests = new ArrayList<>();
         int u, v;
         int delta[][] = {
