@@ -33,7 +33,7 @@ public class PieceOnBoard extends PieceOnSide {
         return alive;
     }
 
-    protected ArrayList<Location> legalDests() {
+    public ArrayList<Location> legalDests() {
         return T.legalDests(this);
     }
     public ArrayList<MoveOnBoard> legalMoves() {

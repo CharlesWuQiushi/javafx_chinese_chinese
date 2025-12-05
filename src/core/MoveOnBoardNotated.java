@@ -9,6 +9,14 @@ public class MoveOnBoardNotated extends MoveOnBoard {
 		this.notationEng = generateNotation(pob, to, false);
 	}
 
+	public String getNotationChn() {
+		return notationChn;
+	}
+
+	public String getNotationEng() {
+		return notationEng;
+	}
+
 	public static String generateNotation (PieceOnBoard pob, Location to, boolean isChn) {
 		String pName = pieceName (pob, isChn);
 		char aName = actionName (pob, to, isChn);

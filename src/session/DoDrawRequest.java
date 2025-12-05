@@ -3,7 +3,7 @@ package session;
 import java.util.UUID;
 
 public class DoDrawRequest extends Action {
-	DoDrawRequest (UUID playerID) {
+	public DoDrawRequest (UUID playerID) {
 		super (playerID);
 	}
 }

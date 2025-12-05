@@ -23,6 +23,7 @@ public class Session {
 		this.redPlayerID = redPlayerID;
 		this.blackPlayerID = blackPlayerID;
 
+		this.board = new Board();
 		boardHistory = new ArrayList<>();
 		boardHistory.add (initial_layout);
 		initial_layout.decodeToBoard(board);
@@ -34,6 +35,22 @@ public class Session {
 			redTimeLeft = durationPerSide;
 			blackTimeLeft = durationPerSide;
 		}
+	}
+
+	public boolean isTimed() {
+		return isTimed;
+	}
+	public int getRedTimeLeft() {
+		return redTimeLeft;
+	}
+	public int getBlackTimeLeft() {
+		return blackTimeLeft;
+	}
+	public void setRedTimeLeft(int time) {
+		this.redTimeLeft = time;
+	}
+	public void setBlackTimeLeft(int time) {
+		this.blackTimeLeft = time;
 	}
 
 	public UUID getSessionID () {
@@ -72,7 +89,7 @@ public class Session {
 	}
 	public boolean undo (UUID playerID) {
 		Side sideToMove = getCurrentSide();
-		if (!SessionManager.isPlayerInSession(this, playerID))
+		if (!isPlayerInSession(playerID))
 			return false;
 		int delta = 0;
 		if ((sideToMove == Side.RED && !playerID.equals(redPlayerID)) ||
@@ -88,5 +105,10 @@ public class Session {
 			delta--;
 		}
 		return true;
+	}
+
+	public boolean isPlayerInSession(UUID playerId) {
+		if (playerId == null) return false;
+		return playerId.equals(redPlayerID) || playerId.equals(blackPlayerID);
 	}
 }
