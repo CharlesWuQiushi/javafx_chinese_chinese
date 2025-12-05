@@ -10,7 +10,7 @@ public class Session {
 	protected UUID redPlayerID, blackPlayerID;
 
 	protected ArrayList<FENCode> boardHistory;
-	protected ArrayList<Move> moves;
+	protected ArrayList<MoveOnBoardNotated> movesHistory;
 	protected Board board;
 
 	protected ArrayList<Action> actionHistory;
@@ -19,15 +19,20 @@ public class Session {
 	protected int redTimeLeft, blackTimeLeft; // seconds
 
 	public Session(UUID redPlayerID, UUID blackPlayerID, FENCode initial_layout, boolean isTimed, int durationPerSide) {
+
+		this.board = new Board();
+
 		this.sessionID = UUID.randomUUID();
 		this.redPlayerID = redPlayerID;
 		this.blackPlayerID = blackPlayerID;
 
-		boardHistory = new ArrayList<>();
-		boardHistory.add (initial_layout);
+		this.actionHistory = new ArrayList<>();
+		this.movesHistory = new ArrayList<>();//初始化
+		this.boardHistory = new ArrayList<>();
+		this.boardHistory.add (initial_layout);
 		initial_layout.decodeToBoard(board);
 
-		this.actionHistory = new ArrayList<>();
+
 
 		this.isTimed = isTimed;
 		if (isTimed) {
@@ -65,9 +70,14 @@ public class Session {
 		return getCurrentSide() == Side.RED ? redPlayerID : blackPlayerID;
 	}
 
+	public ArrayList<MoveOnBoardNotated> getMovesHistory() {
+		return movesHistory;
+	}
+
 	public MoveOnBoardNotated move (MoveOnBoard m) {
 		MoveOnBoardNotated mot = board.move (m);
 		boardHistory.add (new FENCode (board));
+		movesHistory.add(mot);
 		return mot;
 	}
 	public boolean undo (UUID playerID) {
@@ -85,8 +95,18 @@ public class Session {
 		fen.decodeToBoard (board);
 		while (delta > 0) {
 			boardHistory.removeLast();
+
+			if (movesHistory.size() > 0) {
+				movesHistory.remove(movesHistory.size()-1);//好像有问题ai改的，一定要看一下
+			}
 			delta--;
 		}
 		return true;
+	}
+
+	public void resign(UUID playerId) {
+		if (SessionManager.isPlayerInSession(this, playerId)) {
+			actionHistory.add(new DoResign(playerId));
+		}
 	}
 }

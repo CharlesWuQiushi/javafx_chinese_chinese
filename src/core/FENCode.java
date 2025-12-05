@@ -21,9 +21,8 @@ public class FENCode {
 			this.data = data;
 		else throw new IllegalArgumentException ("Invalid FEN code string.");
 	}
-	public FENCode () {
-		this (INITIAL_CODE);
-	}
+
+
 	public FENCode (Board b) {
 		this (b, Side.RED, 0);
 	}

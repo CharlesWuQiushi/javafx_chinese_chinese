@@ -1,8 +1,6 @@
 package ui;
 
 public enum ResID {
-    Img_Background,
-    Img_toolbar,
     rE,
     rD,
     rC,
@@ -10,6 +8,7 @@ public enum ResID {
     rA,
     rG,
     rF,
+
     bE,
     bD,
     bC,
@@ -17,17 +16,8 @@ public enum ResID {
     bA,
     bG,
     bF,
-    selected_frame,
-    reachable_frame,
-    tool_btn_restart,
-    tool_btn_retry,
-    tool_btn_exit,
-    icon,
-    main_icon,
-    sound_piece_move,
-    sound_win,
-    sound_lose,
-    sound_bgm;
+    ;
+
 
     private ResID() {
     }

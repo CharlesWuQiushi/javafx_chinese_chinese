@@ -11,4 +11,7 @@ public class MoveOnBoard extends Move {
 		verdict = Verdict.evaluate(board, this);
 		// TODO: 长打的判定。session层面？
 	}
+	public Verdict getVerdict () {
+		return verdict;
+	}
 }

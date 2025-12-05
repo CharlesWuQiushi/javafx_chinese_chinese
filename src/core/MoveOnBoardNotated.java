@@ -1,7 +1,7 @@
 package core;
 
 public class MoveOnBoardNotated extends MoveOnBoard {
-	protected final String notationChn, notationEng;
+	public final String notationChn, notationEng;
 
 	public MoveOnBoardNotated (PieceOnBoard pob, Location to) {
 		super (pob, to);
