@@ -47,8 +47,8 @@ public class NettyHttpsServer {
             ChannelFuture f = b.bind(port).sync();
             System.out.println("HTTPS Server started on port " + port);
             System.out.println("Endpoints:");
-            System.out.println("  POST :" + port + "/register");
-            System.out.println("  POST :" + port + "/login");
+            System.out.println("  POST https://localhost:" + port + "/register");
+            System.out.println("  POST https://localhost:" + port + "/login");
 
             f.channel().closeFuture().sync();
         } finally {
