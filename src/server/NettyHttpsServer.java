@@ -49,6 +49,8 @@ public class NettyHttpsServer {
             System.out.println("Endpoints:");
             System.out.println("  POST https://localhost:" + port + "/register");
             System.out.println("  POST https://localhost:" + port + "/login");
+            System.out.println("  POST/GET https://localhost:" + port + "/sessions");
+            System.out.println("  POST/GET https://localhost:" + port + "/session");
 
             f.channel().closeFuture().sync();
         } finally {
