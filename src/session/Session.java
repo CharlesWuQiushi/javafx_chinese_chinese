@@ -20,7 +20,7 @@ public class Session {
 
 	public Session(UUID redPlayerID, UUID blackPlayerID, FENCode initial_layout, boolean isTimed, int durationPerSide) {
 
-		this.board = new Board();
+		this.board = new Board(initial_layout);
 
 		this.sessionID = UUID.randomUUID();
 		this.redPlayerID = redPlayerID;
@@ -30,15 +30,14 @@ public class Session {
 		this.movesHistory = new ArrayList<>();//初始化
 		this.boardHistory = new ArrayList<>();
 		this.boardHistory.add (initial_layout);
-		initial_layout.decodeToBoard(board);
-
-
 
 		this.isTimed = isTimed;
-		if (isTimed) {
-			redTimeLeft = durationPerSide;
-			blackTimeLeft = durationPerSide;
-		}
+
+		// TODO: Timers?
+		// if (isTimed) {
+		// 	redTimeLeft = durationPerSide;
+		// 	blackTimeLeft = durationPerSide;
+		// }
 	}
 
 	public boolean isTimed() {
@@ -118,5 +117,11 @@ public class Session {
 			delta--;
 		}
 		return true;
+	}
+
+	public void resign(UUID playerId) {
+		if (SessionManager.isPlayerInSession(this, playerId)) {
+			actionHistory.add(new DoResign(playerId));
+		}
 	}
 }
