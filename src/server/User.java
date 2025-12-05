@@ -11,11 +11,14 @@ import java.util.Arrays;
 
 public class User {
 	protected String username;
-	protected String nickname;
 	protected UUID userID;
 	protected byte[] derivedKey;
 	protected byte[] salt;
 	protected String token;
+
+	public static final int USERNAME_MIN_LENGTH = 3;
+	public static final int USERNAME_MAX_LENGTH = 20;
+	public static final int PASSWORD_MIN_LENGTH = 6;
 
 	private static final SecureRandom secureRandom = new SecureRandom();
 	private static final Base64.Encoder base64Encoder = Base64.getUrlEncoder();
@@ -35,9 +38,14 @@ public class User {
 		return userID;
 	}
 
-	public User (String username, String nickname, String password) {
+	/**
+	 * 无参构造函数（用于从数据库恢复）
+	 */
+	User() {
+	}
+
+	public User (String username, String password) {
 		this.username = username;
-		this.nickname = nickname;
 		this.userID = UUID.randomUUID();
 		salt = new byte[16];
 		secureRandom.nextBytes(salt);

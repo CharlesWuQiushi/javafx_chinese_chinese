@@ -41,6 +41,22 @@ public class Session {
 		}
 	}
 
+	public boolean isTimed() {
+		return isTimed;
+	}
+	public int getRedTimeLeft() {
+		return redTimeLeft;
+	}
+	public int getBlackTimeLeft() {
+		return blackTimeLeft;
+	}
+	public void setRedTimeLeft(int time) {
+		this.redTimeLeft = time;
+	}
+	public void setBlackTimeLeft(int time) {
+		this.blackTimeLeft = time;
+	}
+
 	public UUID getSessionID () {
 		return sessionID;
 	}
@@ -82,7 +98,7 @@ public class Session {
 	}
 	public boolean undo (UUID playerID) {
 		Side sideToMove = getCurrentSide();
-		if (!SessionManager.isPlayerInSession(this, playerID))
+		if (!isPlayerInSession(playerID))
 			return false;
 		int delta = 0;
 		if ((sideToMove == Side.RED && !playerID.equals(redPlayerID)) ||
@@ -102,11 +118,5 @@ public class Session {
 			delta--;
 		}
 		return true;
-	}
-
-	public void resign(UUID playerId) {
-		if (SessionManager.isPlayerInSession(this, playerId)) {
-			actionHistory.add(new DoResign(playerId));
-		}
 	}
 }

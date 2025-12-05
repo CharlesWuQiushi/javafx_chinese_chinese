@@ -1,0 +1,114 @@
+package server;
+
+import io.netty.bootstrap.ServerBootstrap;
+import io.netty.channel.*;
+import io.netty.channel.nio.NioEventLoopGroup;
+import io.netty.channel.socket.SocketChannel;
+import io.netty.channel.socket.nio.NioServerSocketChannel;
+import io.netty.handler.codec.json.JsonObjectDecoder;
+import io.netty.handler.codec.string.StringDecoder;
+import io.netty.handler.codec.string.StringEncoder;
+import io.netty.handler.ssl.SslContext;
+import io.netty.handler.ssl.SslContextBuilder;
+import io.netty.handler.ssl.util.SelfSignedCertificate;
+import io.netty.handler.timeout.IdleStateHandler;
+import io.netty.util.CharsetUtil;
+
+import java.util.concurrent.TimeUnit;
+
+/**
+ * 基于 Netty 的加密 TCP 持久连接服务器
+ * 处理实时对战通信
+ */
+public class NettyTcpServer {
+    private final int port;
+    private EventLoopGroup bossGroup;
+    private EventLoopGroup workerGroup;
+    private Channel serverChannel;
+
+    public NettyTcpServer(int port) {
+        this.port = port;
+    }
+
+    public void start() throws Exception {
+        // 生成自签名证书（生产环境应使用正式证书）
+        SelfSignedCertificate ssc = new SelfSignedCertificate();
+        SslContext sslCtx = SslContextBuilder.forServer(ssc.certificate(), ssc.privateKey()).build();
+
+        bossGroup = new NioEventLoopGroup(1);
+        workerGroup = new NioEventLoopGroup();
+
+        try {
+            ServerBootstrap b = new ServerBootstrap();
+            b.group(bossGroup, workerGroup)
+                .channel(NioServerSocketChannel.class)
+                .childHandler(new ChannelInitializer<SocketChannel>() {
+                    @Override
+                    protected void initChannel(SocketChannel ch) {
+                        ChannelPipeline p = ch.pipeline();
+                        // SSL/TLS 加密
+                        p.addLast("ssl", sslCtx.newHandler(ch.alloc()));
+                        // 心跳检测：60秒无读写则触发
+                        p.addLast("idle", new IdleStateHandler(60, 30, 0, TimeUnit.SECONDS));
+                        // JSON 对象解码（按 {} 边界分割）
+                        p.addLast("jsonDecoder", new JsonObjectDecoder());
+                        // 字符串编解码
+                        p.addLast("stringDecoder", new StringDecoder(CharsetUtil.UTF_8));
+                        p.addLast("stringEncoder", new StringEncoder(CharsetUtil.UTF_8));
+                        // 业务处理器
+                        p.addLast("handler", new TcpCommandHandler());
+                    }
+                })
+                .option(ChannelOption.SO_BACKLOG, 128)
+                .childOption(ChannelOption.SO_KEEPALIVE, true)
+                .childOption(ChannelOption.TCP_NODELAY, true);
+
+            ChannelFuture f = b.bind(port).sync();
+            serverChannel = f.channel();
+            
+            System.out.println("===========================================");
+            System.out.println("  Secure TCP Server started on port " + port);
+            System.out.println("  TLS/SSL encryption enabled");
+            System.out.println("===========================================");
+            System.out.println("Available commands:");
+            System.out.println("  Phase 1 (Session Setup):");
+            System.out.println("    - CREATE_SESSION");
+            System.out.println("    - JOIN_SESSION");
+            System.out.println("    - READY");
+            System.out.println("  Phase 2 (Gameplay):");
+            System.out.println("    - MOVE");
+            System.out.println("    - UNDO");
+            System.out.println("    - DRAW_REQUEST");
+            System.out.println("    - DRAW_REPLY");
+            System.out.println("    - RESIGN");
+            System.out.println("===========================================");
+
+            f.channel().closeFuture().sync();
+        } finally {
+            shutdown();
+        }
+    }
+
+    public void shutdown() {
+        System.out.println("Shutting down TCP server...");
+        if (serverChannel != null) {
+            serverChannel.close();
+        }
+        if (workerGroup != null) {
+            workerGroup.shutdownGracefully();
+        }
+        if (bossGroup != null) {
+            bossGroup.shutdownGracefully();
+        }
+        // 清理连接注册表
+        ConnectionRegistry.clear();
+    }
+
+    public static void main(String[] args) throws Exception {
+        int port = 9000;
+        if (args.length > 0) {
+            port = Integer.parseInt(args[0]);
+        }
+        new NettyTcpServer(port).start();
+    }
+}

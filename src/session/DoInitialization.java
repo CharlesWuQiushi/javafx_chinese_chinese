@@ -6,8 +6,12 @@ import core.FENCode;
 
 public class DoInitialization extends Action {
 	protected FENCode initialLayout;
-	DoInitialization (FENCode initialLayout) {
-		super (null);
+	public DoInitialization (UUID playerID, FENCode initialLayout) {
+		super (playerID);
 		this.initialLayout = initialLayout;
+	}
+
+	public FENCode getInitialLayout() {
+		return initialLayout;
 	}
 }

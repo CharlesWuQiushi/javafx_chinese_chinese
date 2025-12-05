@@ -5,8 +5,8 @@ public class MoveOnBoard extends Move {
 	protected final Verdict verdict;
 
 	public MoveOnBoard (PieceOnBoard pob, Location to) {
-		final Board board = pob.board;
 		super (pob, to);
+		final Board board = pob.board;
 		boardCode = board.code;
 		verdict = Verdict.evaluate(board, this);
 		// TODO: 长打的判定。session层面？
