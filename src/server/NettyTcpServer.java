@@ -27,8 +27,12 @@ public class NettyTcpServer {
     }
 
     public void start() throws Exception {
-        if (DatabaseManager.isLoaded() == false) {
-            System.err.println("Failed to connect to the database. TCP server not started.");
+        // 确保数据库已初始化
+        try {
+            DatabaseManager.initialize();
+        } catch (Exception e) {
+            System.err.println("Failed to initialize database: " + e.getMessage());
+            System.err.println("TCP server not started.");
             return;
         }
         SelfSignedCertificate ssc = new SelfSignedCertificate();

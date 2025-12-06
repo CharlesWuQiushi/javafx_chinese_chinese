@@ -388,10 +388,9 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
         MoveOnBoardNotated notated = session.move(mob);
 
         // TODO: 实现计时
-        // 记录到数据库
-        int actionNum = ActionRepository.getNextActionNumber(session.getSessionID());
-        ActionRepository.save(session.getSessionID(), 
-            new DoMove(user.getUserID(), notated), actionNum);
+        // 记录到数据库（使用原子操作）
+        ActionRepository.saveWithAutoNumber(session.getSessionID(), 
+            new DoMove(user.getUserID(), notated));
 
         // 广播走棋结果
         ObjectNode moveMsg = mapper.createObjectNode();
@@ -407,6 +406,7 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
         moveMsg.put("fen_code", new FENCode(session).toString());
         moveMsg.put("current_side", session.getCurrentSide().name());
         moveMsg.put("verdict", verdict.name());
+        moveMsg.put("move_count", session.getBoardHistorySize() - 1);  // 用于客户端验证消息连续性
         
         // 检查是否将军
         if (verdict == Verdict.CHECK) {
@@ -473,8 +473,7 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
             return;
         }
 
-        int actionNum = ActionRepository.getNextActionNumber(session.getSessionID());
-        ActionRepository.save(session.getSessionID(), new DoUndo(user.getUserID()), actionNum);
+        ActionRepository.saveWithAutoNumber(session.getSessionID(), new DoUndo(user.getUserID()));
 
         ObjectNode undoMsg = mapper.createObjectNode();
         undoMsg.put("type", "UNDO");
@@ -482,6 +481,7 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
         undoMsg.put("player_id", user.getUserID().toString());
         undoMsg.put("fen_code", new FENCode(session).toString());
         undoMsg.put("current_side", session.getCurrentSide().name());
+        undoMsg.put("move_count", session.getBoardHistorySize() - 1);  // 悔棋后的步数
 
         ConnectionRegistry.broadcastToSession(session.getSessionID(), undoMsg.toString());
     }
@@ -490,8 +490,7 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
         Session session = validateSessionAccess(ctx, json, user);
         if (session == null) return;
 
-        int actionNum = ActionRepository.getNextActionNumber(session.getSessionID());
-        ActionRepository.save(session.getSessionID(), new DoDrawRequest(user.getUserID()), actionNum);
+        ActionRepository.saveWithAutoNumber(session.getSessionID(), new DoDrawRequest(user.getUserID()));
 
         ObjectNode drawReqMsg = mapper.createObjectNode();
         drawReqMsg.put("type", "DRAW_REQUEST");
@@ -508,8 +507,7 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
 
         boolean accepted = json.has("accepted") && json.get("accepted").asBoolean();
 
-        int actionNum = ActionRepository.getNextActionNumber(session.getSessionID());
-        ActionRepository.save(session.getSessionID(), new DoDrawReply(user.getUserID(), accepted), actionNum);
+        ActionRepository.saveWithAutoNumber(session.getSessionID(), new DoDrawReply(user.getUserID(), accepted));
 
         ObjectNode drawReplyMsg = mapper.createObjectNode();
         drawReplyMsg.put("type", "DRAW_REPLY");
@@ -536,8 +534,7 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
             ? session.getBlackPlayerID() 
             : session.getRedPlayerID();
 
-        int actionNum = ActionRepository.getNextActionNumber(session.getSessionID());
-        ActionRepository.save(session.getSessionID(), new DoResign(user.getUserID()), actionNum);
+        ActionRepository.saveWithAutoNumber(session.getSessionID(), new DoResign(user.getUserID()));
 
         ObjectNode resignMsg = mapper.createObjectNode();
         resignMsg.put("type", "RESIGN");
@@ -563,7 +560,7 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
         stateMsg.put("red_player_id", session.getRedPlayerID().toString());
         stateMsg.put("black_player_id", session.getBlackPlayerID().toString());
         stateMsg.put("is_timed", session.isTimed());
-        stateMsg.put("move_count", session.getBoardHistory().size() - 1);
+        stateMsg.put("move_count", session.getBoardHistorySize() - 1);
         
         sendJson(ctx, stateMsg);
     }
@@ -592,7 +589,7 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
             sessionNode.put("red_player_id", ongoingSession.getRedPlayerID().toString());
             sessionNode.put("black_player_id", ongoingSession.getBlackPlayerID().toString());
             sessionNode.put("is_timed", ongoingSession.isTimed());
-            sessionNode.put("move_count", ongoingSession.getBoardHistory().size() - 1);
+            sessionNode.put("move_count", ongoingSession.getBoardHistorySize() - 1);
             
             // 添加走棋历史
             ArrayNode movesArray = mapper.createArrayNode();

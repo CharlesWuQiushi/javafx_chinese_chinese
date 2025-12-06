@@ -11,6 +11,7 @@ import java.security.cert.X509Certificate;
 import java.util.List;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * TCP 客户端
@@ -24,10 +25,19 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * - sealed interface + record 定义类型安全的事件数据
  * - 虚拟线程（Virtual Threads）处理异步 I/O
  * - 模式匹配简化事件处理
+ * 
+ * 可靠性保证：
+ * - 心跳机制：定期发送 PING，检测连接存活
+ * - 超时检测：长时间无消息则断开重连
+ * - 状态同步：走棋消息携带 move_count，客户端可验证连续性
  */
 public class TcpClient implements AutoCloseable {
 
     private static final ObjectMapper mapper = new ObjectMapper();
+    
+    // 心跳配置
+    private static final long HEARTBEAT_INTERVAL_MS = 15_000;  // 15秒发送一次心跳
+    private static final long READ_TIMEOUT_MS = 45_000;        // 45秒无消息则认为断连
     
     private final String host;
     private final int port;
@@ -44,6 +54,13 @@ public class TcpClient implements AutoCloseable {
     // 使用虚拟线程执行器
     private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
     private Future<?> readerTask;
+    private ScheduledExecutorService heartbeatScheduler;
+    
+    // 最后一次收到消息的时间（用于超时检测）
+    private final AtomicLong lastMessageTime = new AtomicLong(0);
+    
+    // 客户端期望的下一个 move_count（用于检测消息丢失）
+    private volatile int expectedMoveCount = 0;
 
     // ==================== 数据类型定义（Sealed Interface + Record） ====================
 
@@ -136,7 +153,8 @@ public class TcpClient implements AutoCloseable {
         String currentSide,
         String verdict,
         boolean isCheck,
-        String message
+        String message,
+        int moveCount  // 用于客户端验证消息连续性
     ) {}
 
     /** 悔棋信息 */
@@ -144,7 +162,8 @@ public class TcpClient implements AutoCloseable {
         String sessionId,
         String playerId,
         String fenCode,
-        String currentSide
+        String currentSide,
+        int moveCount  // 悔棋后的步数
     ) {}
 
     /** 认输信息 */
@@ -220,9 +239,13 @@ public class TcpClient implements AutoCloseable {
                 writer = new BufferedWriter(new OutputStreamWriter(socket.getOutputStream()));
                 
                 connected.set(true);
+                lastMessageTime.set(System.currentTimeMillis());
                 
                 // 启动读取线程
                 readerTask = executor.submit(this::readLoop);
+                
+                // 启动心跳和超时检测
+                startHeartbeat();
                 
                 // 发送认证 ping（触发服务器发送 RECONNECT_STATE）
                 sendCommand("PING");
@@ -243,6 +266,7 @@ public class TcpClient implements AutoCloseable {
         authenticated.set(false);
         
         try {
+            stopHeartbeat();
             if (readerTask != null) readerTask.cancel(true);
             if (socket != null) socket.close();
         } catch (Exception ignored) {}
@@ -420,6 +444,50 @@ public class TcpClient implements AutoCloseable {
 
     // ==================== 内部方法 ====================
 
+    private void startHeartbeat() {
+        heartbeatScheduler = Executors.newSingleThreadScheduledExecutor(r -> {
+            Thread t = new Thread(r, "tcp-heartbeat");
+            t.setDaemon(true);
+            return t;
+        });
+        
+        // 定期发送心跳
+        heartbeatScheduler.scheduleAtFixedRate(() -> {
+            if (connected.get()) {
+                sendCommand("PING");
+            }
+        }, HEARTBEAT_INTERVAL_MS, HEARTBEAT_INTERVAL_MS, TimeUnit.MILLISECONDS);
+        
+        // 定期检测超时
+        heartbeatScheduler.scheduleAtFixedRate(() -> {
+            if (connected.get()) {
+                long elapsed = System.currentTimeMillis() - lastMessageTime.get();
+                if (elapsed > READ_TIMEOUT_MS) {
+                    // 超时，认为连接已断开
+                    handleConnectionTimeout();
+                }
+            }
+        }, READ_TIMEOUT_MS, READ_TIMEOUT_MS / 2, TimeUnit.MILLISECONDS);
+    }
+    
+    private void stopHeartbeat() {
+        if (heartbeatScheduler != null) {
+            heartbeatScheduler.shutdownNow();
+            heartbeatScheduler = null;
+        }
+    }
+    
+    private void handleConnectionTimeout() {
+        if (connected.compareAndSet(true, false)) {
+            authenticated.set(false);
+            stopHeartbeat();
+            try {
+                if (socket != null) socket.close();
+            } catch (Exception ignored) {}
+            listener.onDisconnected("Connection timeout - no message received for " + (READ_TIMEOUT_MS / 1000) + " seconds");
+        }
+    }
+
     private void sendCommand(String command) {
         var cmd = mapper.createObjectNode();
         cmd.put("command", command);
@@ -452,6 +520,9 @@ public class TcpClient implements AutoCloseable {
         try {
             String line;
             while (connected.get() && (line = reader.readLine()) != null) {
+                // 更新最后收到消息时间
+                lastMessageTime.set(System.currentTimeMillis());
+                
                 try {
                     var json = mapper.readTree(line);
                     handleServerMessage(json);
@@ -463,6 +534,7 @@ public class TcpClient implements AutoCloseable {
             if (connected.get()) {
                 connected.set(false);
                 authenticated.set(false);
+                stopHeartbeat();
                 listener.onDisconnected("Connection lost: " + e.getMessage());
             }
         }
@@ -546,6 +618,9 @@ public class TcpClient implements AutoCloseable {
                 );
             }
             case "GAME_START" -> {
+                // 游戏开始时初始化 moveCount 期望值
+                expectedMoveCount = 1;  // 第一步走棋的 moveCount 应该是 1
+                
                 listener.onGameStart(new GameStartInfo(
                     json.path("session_id").asText(),
                     json.path("red_player_id").asText(),
@@ -560,6 +635,22 @@ public class TcpClient implements AutoCloseable {
             
             // 游戏进行
             case "MOVE" -> {
+                int moveCount = json.path("move_count").asInt(-1);
+                
+                // 检测消息丢失：如果 moveCount 与预期不符，可能漏掉了消息
+                if (moveCount > 0 && expectedMoveCount > 0 && moveCount != expectedMoveCount) {
+                    listener.onError("STATE_DESYNC", 
+                        "Move count mismatch: expected %d, got %d. Consider requesting full state."
+                            .formatted(expectedMoveCount, moveCount));
+                    // 请求完整状态以同步
+                    getState(json.path("session_id").asText());
+                }
+                
+                // 更新期望的下一个 moveCount
+                if (moveCount > 0) {
+                    expectedMoveCount = moveCount + 1;
+                }
+                
                 listener.onMove(new MoveInfo(
                     json.path("session_id").asText(),
                     json.path("player_id").asText(),
@@ -573,15 +664,23 @@ public class TcpClient implements AutoCloseable {
                     json.path("current_side").asText(),
                     json.path("verdict").asText(),
                     json.path("is_check").asBoolean(),
-                    json.path("message").asText(null)
+                    json.path("message").asText(null),
+                    moveCount
                 ));
             }
             case "UNDO" -> {
+                int moveCount = json.path("move_count").asInt(-1);
+                // 悔棋后重置期望值
+                if (moveCount >= 0) {
+                    expectedMoveCount = moveCount + 1;
+                }
+                
                 listener.onUndo(new UndoInfo(
                     json.path("session_id").asText(),
                     json.path("player_id").asText(),
                     json.path("fen_code").asText(),
-                    json.path("current_side").asText()
+                    json.path("current_side").asText(),
+                    moveCount
                 ));
             }
             case "DRAW_REQUEST" -> {
