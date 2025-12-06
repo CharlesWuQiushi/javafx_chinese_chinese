@@ -15,7 +15,6 @@ import javafx.scene.shape.Circle;
 import javafx.stage.Stage;
 import javafx.util.Duration;
 import session.Session;
-import session.SessionManager;
 import javafx.geometry.Pos; // 👈 必须导入
 import javafx.scene.text.Text; // 👈 必须导入
 import javafx.scene.text.Font; // 👈 必须导入

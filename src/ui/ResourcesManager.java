@@ -33,18 +33,15 @@ public class ResourcesManager {
 
     }
 
-    public Image get_image(ResID id)
-    {
+    public Image get_image(ResID id) {
         return img_pool.get(id);
     }
 
-    public Media get_media(ResID id)
-    {
+    public Media get_media(ResID id) {
         return media_pool.get(id);
     }
 
-    public static ResourcesManager getInstance()
-    {
+    public static ResourcesManager getInstance() {
         return instance;
     }
 

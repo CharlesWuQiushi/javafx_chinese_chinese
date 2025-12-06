@@ -1,7 +1,5 @@
 package core;
 
-import java.util.ArrayList;
-
 public enum Verdict {
 	ONGOING(""),
 	CHECK("将军"),
