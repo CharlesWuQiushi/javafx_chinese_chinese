@@ -541,8 +541,9 @@ public class TcpClient implements AutoCloseable {
     }
 
     private void handleServerMessage(JsonNode json) {
+        System.out.println(json.toPrettyString());
         String type = json.path("type").asText();
-        
+
         switch (type) {
             // 连接状态
             case "CONNECTED" -> {

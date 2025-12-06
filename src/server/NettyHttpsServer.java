@@ -66,8 +66,19 @@ public class NettyHttpsServer {
     }
 
     public void shutdown() {
-        if (workerGroup != null) workerGroup.shutdownGracefully();
-        if (bossGroup != null) bossGroup.shutdownGracefully();
+        System.out.println("Shutting down HTTPS server...");
+        
+        // 在每个 EventLoop 线程中关闭数据库连接
+        if (workerGroup != null) {
+            workerGroup.forEach(eventLoop -> {
+                eventLoop.execute(DatabaseManager::closeThreadConnection);
+            });
+            workerGroup.shutdownGracefully();
+        }
+        if (bossGroup != null) {
+            bossGroup.shutdownGracefully();
+        }
+        System.out.println("HTTPS server shutdown complete.");
     }
 
     public static void main(String[] args) throws Exception {

@@ -1,6 +1,7 @@
 package server;
 
 import java.sql.*;
+import java.lang.reflect.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.locks.ReentrantLock;
 
@@ -11,6 +12,7 @@ import java.util.concurrent.locks.ReentrantLock;
  * - 使用 ThreadLocal 为每个线程提供独立的 Connection
  * - 使用 AtomicBoolean 保证 loaded 状态的原子性
  * - 使用 ReentrantLock 保护初始化过程
+ * - 返回 NonClosingConnection 包装器，防止 try-with-resources 关闭连接
  * 
  * 可独立启动用于测试和维护
  */
@@ -32,6 +34,9 @@ public class DatabaseManager {
 
     /**
      * 获取当前线程的数据库连接（线程安全）
+     * 
+     * 返回的连接是包装过的，调用 close() 不会真正关闭连接，
+     * 因此可以安全地用于 try-with-resources 语法。
      */
     public static Connection getConnection() throws SQLException {
         if (!loaded.get()) {
@@ -43,7 +48,8 @@ public class DatabaseManager {
             conn = createNewConnection();
             threadConnection.set(conn);
         }
-        return conn;
+        // 返回包装连接，close() 不会真正关闭（使用动态代理避免实现大量委托方法）
+        return createNonClosingConnection(conn);
     }
 
     /**
@@ -195,6 +201,31 @@ public class DatabaseManager {
     }
 
     // ==================== Helper Functions ====================
+
+    /**
+     * 返回一个包装的 Connection：对除了 close() 之外的所有方法，都会委托到底层连接；
+     * close() 调用会被吞掉，从而允许代码在 try-with-resources 中使用而不会真正关闭线程复用的连接。
+     */
+    private static Connection createNonClosingConnection(Connection delegate) {
+        InvocationHandler handler = (proxy, method, args) -> {
+            if ("close".equals(method.getName()) && method.getParameterCount() == 0) {
+                // 吞掉 close 调用
+                return null;
+            }
+            try {
+                return method.invoke(delegate, args);
+            } catch (InvocationTargetException e) {
+                // 拆包底层异常
+                throw e.getTargetException();
+            }
+        };
+
+        return (Connection) Proxy.newProxyInstance(
+            DatabaseManager.class.getClassLoader(),
+            new Class<?>[] { Connection.class },
+            handler
+        );
+    }
 
     /**
      * 测试数据库连接

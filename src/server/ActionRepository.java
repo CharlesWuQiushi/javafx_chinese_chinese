@@ -177,27 +177,6 @@ public class ActionRepository {
     }
 
     /**
-     * 获取下一个 action number（已废弃，使用 saveWithAutoNumber 代替）
-     * 
-     * ⚠️ 警告：此方法存在竞态条件！
-     * 两个线程可能获取相同的 action_number。
-     * 请使用 saveWithAutoNumber() 进行原子操作。
-     */
-    @Deprecated
-    public static int getNextActionNumber(UUID sessionId) throws SQLException {
-        String sql = "SELECT COALESCE(MAX(action_number), 0) + 1 FROM actions WHERE session_id = ?";
-        
-        try (Connection conn = DatabaseManager.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setObject(1, sessionId);
-            ResultSet rs = ps.executeQuery();
-            if (rs.next()) {
-                return rs.getInt(1);
-            }
-        }
-        return 1;
-    }
-
     /**
      * 原子性保存 action（自动分配 action_number，线程安全）
      * 使用数据库级别的锁确保 action_number 唯一

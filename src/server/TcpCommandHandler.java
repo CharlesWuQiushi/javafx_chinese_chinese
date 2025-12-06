@@ -38,6 +38,7 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
     @Override
     protected void channelRead0(ChannelHandlerContext ctx, String msg) {
         try {
+            System.out.println ("msg:\n" + msg);
             JsonNode json = mapper.readTree(msg.trim());
             String command = json.has("command") ? json.get("command").asText() : "";
             String token = json.has("token") ? json.get("token").asText() : null;

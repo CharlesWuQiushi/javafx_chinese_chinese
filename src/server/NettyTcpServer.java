@@ -92,7 +92,12 @@ public class NettyTcpServer {
         if (serverChannel != null) {
             serverChannel.close();
         }
+        
+        // 在每个 EventLoop 线程中关闭数据库连接
         if (workerGroup != null) {
+            workerGroup.forEach(eventLoop -> {
+                eventLoop.execute(DatabaseManager::closeThreadConnection);
+            });
             workerGroup.shutdownGracefully();
         }
         if (bossGroup != null) {
@@ -100,6 +105,7 @@ public class NettyTcpServer {
         }
         // 清理连接注册表
         ConnectionRegistry.clear();
+        System.out.println("TCP server shutdown complete.");
     }
 
     public static void main(String[] args) throws Exception {

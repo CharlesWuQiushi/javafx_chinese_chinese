@@ -2,6 +2,27 @@
 	"configurations": [
 		{
 			"type": "java",
+			"name": "TcpClient",
+			"request": "launch",
+			"mainClass": "client.TcpClient",
+			"projectName": "chinese-chess"
+		},
+		{
+			"type": "java",
+			"name": "HttpsClient",
+			"request": "launch",
+			"mainClass": "client.HttpsClient",
+			"projectName": "chinese-chess"
+		},
+		{
+			"type": "java",
+			"name": "ServerMain",
+			"request": "launch",
+			"mainClass": "server.ServerMain",
+			"projectName": "chinese-chess"
+		},
+		{
+			"type": "java",
 			"name": "Launch java",
 			"request": "launch",
 			"mainClass": "${file}",

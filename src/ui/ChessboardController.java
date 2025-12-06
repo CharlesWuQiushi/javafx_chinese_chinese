@@ -173,7 +173,7 @@ public class ChessboardController implements Initializable {
 
     private ImageView createPieceView(PieceOnBoard pob, Side currentSide) {
         ResID resId = getResId(pob);
-        Image image = ResourcesManager.getInstance().get_image(resId);
+        Image image = ResourcesManager.getInstance().getImage(resId);
 
         ImageView view = new ImageView(image);
         view.setFitWidth(CELL_WIDTH * 0.8);
@@ -392,10 +392,10 @@ public class ChessboardController implements Initializable {
 
     private void checkGameEnd() {
         // 检查是否有玩家认输
-        if (session.isGameOver()) {
-            showGameOver(session.getGameResult().toString(), session.getCurrentSide().opposite());
-            disableAllButtons();
-        }
+        // if (session.isGameOver()) {
+        //     showGameOver(session.getGameResult().toString(), session.getCurrentSide().opposite());
+        //     disableAllButtons();
+        // }
     }
 
     // ==================== 工具按钮处理 ====================

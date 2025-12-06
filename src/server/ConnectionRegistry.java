@@ -18,7 +18,8 @@ public class ConnectionRegistry {
 
     public static void registerUser(UUID userId, Channel channel) {
         Channel oldChannel = userChannels.put(userId, channel);
-        if (oldChannel != null && oldChannel.isActive()) {
+        // 只有当是不同的 Channel 时才踢掉旧连接（防止同一连接重复注册时踢掉自己）
+        if (oldChannel != null && oldChannel != channel && oldChannel.isActive()) {
             sendMessage(oldChannel, "{\"type\": \"KICKED\", \"reason\": \"logged in from another location\"}");
             oldChannel.close();
         }
