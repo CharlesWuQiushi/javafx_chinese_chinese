@@ -442,7 +442,7 @@ public class ChessboardController implements Initializable {
             if (isNetworkMode) {
                 gameClient.sendResignRequest();
             } else {
-                if (SessionManager.isPlayerInSession(session, localPlayerID)) {
+                if (session.isPlayerInSession(localPlayerID)) {
                     session.resign(localPlayerID);
                 }
                 showGameOver("你已认输", session.getCurrentSide().opposite());
@@ -587,7 +587,7 @@ public class ChessboardController implements Initializable {
 
         @Override
         public void sendResignRequest() {
-            if (SessionManager.isPlayerInSession(session, localPlayerID)) {
+            if (session.isPlayerInSession(localPlayerID)) {
                 session.resign(localPlayerID);
             }
             showGameOver("你已认输", session.getCurrentSide().opposite());

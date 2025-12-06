@@ -5,20 +5,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-/**
- * Session 数据访问层
- * 负责 Session 的数据库 CRUD 操作
- */
 public class SessionRepository {
 
-    /**
-     * 一次查询最多返回的 session 数量
-     */
     public static final int MAX_SESSION_PER_QUERY = 50;
 
-    /**
-     * Session 记录（数据库行的 POJO 表示）
-     */
     public static class SessionRecord {
         public UUID sessionId;
         public UUID redPlayerId;
@@ -43,21 +33,12 @@ public class SessionRepository {
         }
     }
 
-    /**
-     * 查询用户参与的对局列表
-     * @param userId 当前用户 ID
-     * @param opponentUsername 对手用户名（可选，为 null 时不筛选）
-     * @param start 起始索引（0-based）
-     * @param end 结束索引（inclusive）
-     * @return 对局列表
-     */
     public static List<SessionRecord> findSessionsByUser(
             UUID userId, 
             String opponentUsername, 
             int start, 
             int end) throws SQLException {
-        
-        // 限制查询数量
+
         int limit = Math.min(end - start + 1, MAX_SESSION_PER_QUERY);
         if (limit <= 0) {
             return new ArrayList<>();
@@ -105,9 +86,8 @@ public class SessionRepository {
             ps.setInt(paramIndex++, start);
 
             ResultSet rs = ps.executeQuery();
-            while (rs.next()) {
+            while (rs.next())
                 sessions.add(mapResultSetToSession(rs));
-            }
         }
 
         return sessions;
@@ -170,6 +150,31 @@ public class SessionRepository {
             }
         }
         return 0;
+    }
+
+    /**
+     * 更新 session 状态（对局结束时调用）
+     * @param sessionId session ID
+     * @param status 状态：RED_WIN, BLACK_WIN, DRAW
+     * @param fenCode 最终棋盘 FEN
+     * @param currentSide 当前行棋方
+     */
+    public static void updateSessionStatus(UUID sessionId, String status, 
+            String fenCode, String currentSide) throws SQLException {
+        String sql = """
+            UPDATE sessions 
+            SET status = ?, fen_code = ?, current_side = ?, ended_at = NOW()
+            WHERE session_id = ?
+            """;
+
+        try (Connection conn = DatabaseManager.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, status);
+            ps.setString(2, fenCode);
+            ps.setString(3, currentSide);
+            ps.setObject(4, sessionId);
+            ps.executeUpdate();
+        }
     }
 
     /**

@@ -2,6 +2,7 @@ package server;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import core.*;
 import io.netty.channel.Channel;
@@ -11,6 +12,7 @@ import io.netty.handler.timeout.IdleState;
 import io.netty.handler.timeout.IdleStateEvent;
 import session.*;
 
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -40,7 +42,6 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
             String command = json.has("command") ? json.get("command").asText() : "";
             String token = json.has("token") ? json.get("token").asText() : null;
 
-            // 每个指令都需要验证 token
             if (token == null || token.isBlank()) {
                 sendError(ctx, "TOKEN_REQUIRED", "Token is required for all commands");
                 return;
@@ -52,10 +53,14 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
                 return;
             }
 
-            // 注册/更新用户连接
+            // 检查是否是新连接（首次认证）
+            boolean isNewConnection = ConnectionRegistry.getChannelUser(ctx.channel()) == null;
             ConnectionRegistry.registerUser(user.getUserID(), ctx.channel());
 
-            // 分发命令
+            // 新连接时发送恢复状态（pending sessions 和 ongoing session）
+            if (isNewConnection)
+                sendReconnectState(ctx, user);
+
             switch (command.toUpperCase()) {
                 // Phase 1: Session Setup
                 case "CREATE_SESSION" -> handleCreateSession(ctx, json, user);
@@ -100,21 +105,17 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
             sendError(ctx, "INVALID_PARAMS", "target_username is required");
             return;
         }
-
-        // 检查目标用户是否存在
         User targetUser = UserRepository.findByUsername(targetUsername);
         if (targetUser == null) {
             sendError(ctx, "USER_NOT_FOUND", "Target user not found: " + targetUsername);
             return;
         }
 
-        // 不能和自己对战
         if (targetUser.getUserID().equals(user.getUserID())) {
             sendError(ctx, "INVALID_TARGET", "Cannot create session with yourself");
             return;
         }
 
-        // 解析 FEN 码
         FENCode fenCode = null;
         if (fenCodeStr != null && !fenCodeStr.isBlank()) {
             try {
@@ -123,9 +124,10 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
                 sendError(ctx, "INVALID_FEN", "Invalid FEN code: " + e.getMessage());
                 return;
             }
+        } else {
+            fenCode = FENCode.INITIAL_CODE;
         }
 
-        // 创建待确认的 Session
         PendingSession pending = PendingSession.create(
             user.getUserID(), user.username, targetUsername,
             isRed, fenCode, isTimed, duration
@@ -136,6 +138,7 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
         response.put("type", "SESSION_CREATED");
         response.put("session_id", pending.sessionId.toString());
         response.put("target_username", targetUsername);
+        response.put("fen_code", fenCode.toString());
         response.put("is_red", isRed);
         response.put("is_timed", isTimed);
         response.put("duration", duration);
@@ -151,17 +154,11 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
             invite.put("your_side", isRed ? "BLACK" : "RED");
             invite.put("is_timed", isTimed);
             invite.put("duration", duration);
-            if (fenCodeStr != null) {
-                invite.put("fen_code", fenCodeStr);
-            }
+            invite.put("fen_code", fenCode.toString());
             ConnectionRegistry.sendToUser(targetUser.getUserID(), invite.toString());
         }
     }
 
-    /**
-     * 加入对局
-     * 参数: session_id
-     */
     private void handleJoinSession(ChannelHandlerContext ctx, JsonNode json, User user) throws Exception {
         String sessionIdStr = json.has("session_id") ? json.get("session_id").asText() : null;
         
@@ -184,23 +181,30 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
             return;
         }
 
-        // 检查是否是目标用户
         if (!pending.targetUsername.equals(user.username)) {
             sendError(ctx, "ACCESS_DENIED", "You are not invited to this session");
             return;
         }
 
-        // 设置目标用户 ID
         pending.targetId = user.getUserID();
 
-        // 将双方加入 Session 连接组
+        // 自动取消该用户收到的其他所有邀请
+        List<PendingSession> cancelled = PendingSession.cancelAllInvitesTo(user.username, sessionId);
+        for (PendingSession cp : cancelled) {
+            // 通知被取消邀请的创建者
+            ObjectNode cancelMsg = mapper.createObjectNode();
+            cancelMsg.put("type", "SESSION_AUTO_CANCELLED");
+            cancelMsg.put("session_id", cp.sessionId.toString());
+            cancelMsg.put("reason", user.username + " accepted another invitation");
+            ConnectionRegistry.sendToUser(cp.creatorId, cancelMsg.toString());
+        }
+
         ConnectionRegistry.joinSession(sessionId, ctx.channel());
         Channel creatorChannel = ConnectionRegistry.getUserChannel(pending.creatorId);
         if (creatorChannel != null) {
             ConnectionRegistry.joinSession(sessionId, creatorChannel);
         }
-
-        // 通知双方
+    
         ObjectNode joinedMsg = mapper.createObjectNode();
         joinedMsg.put("type", "PLAYER_JOINED");
         joinedMsg.put("session_id", sessionId.toString());
@@ -209,10 +213,6 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
         ConnectionRegistry.broadcastToSession(sessionId, joinedMsg.toString());
     }
 
-    /**
-     * 准备就绪
-     * 参数: session_id
-     */
     private void handleReady(ChannelHandlerContext ctx, JsonNode json, User user) throws Exception {
         String sessionIdStr = json.has("session_id") ? json.get("session_id").asText() : null;
         
@@ -252,11 +252,7 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
         }
     }
 
-    /**
-     * 正式开始对局
-     */
     private void startSession(PendingSession pending) throws Exception {
-        // 创建正式的 Session
         Session session = new Session(
             pending.getRedPlayerId(),
             pending.getBlackPlayerId(),
@@ -265,17 +261,13 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
             pending.durationPerSide
         );
 
-        // 注册到 SessionManager
         GameSessionManager.registerSession(session);
 
-        // 记录初始化动作
         ActionRepository.save(pending.sessionId, 
             new DoInitialization(pending.creatorId, pending.initialLayout), 1);
 
-        // 移除 PendingSession
         PendingSession.remove(pending.sessionId);
 
-        // 通知双方游戏开始
         ObjectNode startMsg = mapper.createObjectNode();
         startMsg.put("type", "GAME_START");
         startMsg.put("session_id", session.getSessionID().toString());
@@ -290,9 +282,6 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
         ConnectionRegistry.broadcastToSession(pending.sessionId, startMsg.toString());
     }
 
-    /**
-     * 取消对局
-     */
     private void handleCancelSession(ChannelHandlerContext ctx, JsonNode json, User user) throws Exception {
         String sessionIdStr = json.has("session_id") ? json.get("session_id").asText() : null;
         
@@ -309,28 +298,23 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
             return;
         }
 
-        // 只有创建者可以取消
+
         if (!user.getUserID().equals(pending.creatorId) && !user.getUserID().equals(pending.targetId)) {
             sendError(ctx, "ACCESS_DENIED", "Only the creator and target can cancel the session");
             return;
         }
 
-        // 通知双方
         ObjectNode cancelMsg = mapper.createObjectNode();
         cancelMsg.put("type", "SESSION_CANCELLED");
         cancelMsg.put("session_id", sessionId.toString());
         cancelMsg.put("message", "Session cancelled by " + user.username);
         ConnectionRegistry.broadcastToSession(sessionId, cancelMsg.toString());
 
-        // 清理
         PendingSession.remove(sessionId);
     }
 
     // ==================== Phase 2: Gameplay ====================
 
-    /**
-     * 验证 Session 权限
-     */
     private Session validateSessionAccess(ChannelHandlerContext ctx, JsonNode json, User user) throws Exception {
         String sessionIdStr = json.has("session_id") ? json.get("session_id").asText() : null;
         
@@ -347,7 +331,6 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
             return null;
         }
 
-        // 检查是否是参与者
         if (!session.isPlayerInSession(user.getUserID())) {
             sendError(ctx, "ACCESS_DENIED", "You are not a participant of this session");
             return null;
@@ -356,10 +339,6 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
         return session;
     }
 
-    /**
-     * 走棋
-     * 参数: session_id, from_x, from_y, to_x, to_y
-     */
     private void handleMove(ChannelHandlerContext ctx, JsonNode json, User user) throws Exception {
         Session session = validateSessionAccess(ctx, json, user);
         if (session == null) return;
@@ -398,11 +377,17 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
 
         // 执行移动
         MoveOnBoard mob = new MoveOnBoard(piece, to);
+        
+        // 检查是否送将
+        Verdict verdict = mob.getVerdict();
+        if (verdict == Verdict.SUICIDE) {
+            sendError(ctx, "INVALID_MOVE", "Suicide move (exposes your general)");
+            return;
+        }
+        
         MoveOnBoardNotated notated = session.move(mob);
 
-        // 更新计时（如果需要）
-        // TODO: 实现计时逻辑
-
+        // TODO: 实现计时
         // 记录到数据库
         int actionNum = ActionRepository.getNextActionNumber(session.getSessionID());
         ActionRepository.save(session.getSessionID(), 
@@ -421,17 +406,56 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
         moveMsg.put("notation_eng", notated.getNotationEng());
         moveMsg.put("fen_code", new FENCode(session).toString());
         moveMsg.put("current_side", session.getCurrentSide().name());
+        moveMsg.put("verdict", verdict.name());
+        
+        // 检查是否将军
+        if (verdict == Verdict.CHECK) {
+            moveMsg.put("is_check", true);
+            moveMsg.put("message", "Check!");
+        }
         
         ConnectionRegistry.broadcastToSession(session.getSessionID(), moveMsg.toString());
 
-        // 检查胜负
-        // TODO: 实现将军/将死检测
+        // 检查胜负：CHECKMATE 或 STALEMATE 结束对局
+        if (verdict == Verdict.CHECKMATE || verdict == Verdict.STALEMATE) {
+            UUID winnerId = user.getUserID(); // 走棋方获胜
+            String result = user.getUserID().equals(session.getRedPlayerID()) ? "RED_WIN" : "BLACK_WIN";
+            
+            // 广播对局结束
+            ObjectNode endMsg = mapper.createObjectNode();
+            endMsg.put("type", "GAME_END");
+            endMsg.put("session_id", session.getSessionID().toString());
+            endMsg.put("winner_id", winnerId.toString());
+            endMsg.put("result", result);
+            endMsg.put("verdict", verdict.name());
+            endMsg.put("message", verdict == Verdict.CHECKMATE 
+                ? "Checkmate! " + (result.equals("RED_WIN") ? "Red" : "Black") + " wins."
+                : "Stalemate! " + (result.equals("RED_WIN") ? "Red" : "Black") + " wins.");
+            
+            ConnectionRegistry.broadcastToSession(session.getSessionID(), endMsg.toString());
+            
+            // 存档对局到数据库
+            endSession(session, result, verdict);
+        }
+    }
+    
+    /**
+     * 结束对局并存档
+     */
+    private void endSession(Session session, String result, Verdict verdict) throws Exception {
+        UUID sessionId = session.getSessionID();
+        
+        // 更新数据库中的 session 状态
+        SessionRepository.updateSessionStatus(sessionId, result, 
+            new FENCode(session).toString(), session.getCurrentSide().name());
+        
+        // 从活跃 session 中移除
+        GameSessionManager.removeSession(sessionId);
+        
+        // 清理 channel group
+        ConnectionRegistry.clearSession(sessionId);
     }
 
-    /**
-     * 悔棋
-     * 参数: session_id
-     */
     private void handleUndo(ChannelHandlerContext ctx, JsonNode json, User user) throws Exception {
         Session session = validateSessionAccess(ctx, json, user);
         if (session == null) return;
@@ -449,34 +473,26 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
             return;
         }
 
-        // 记录到数据库
         int actionNum = ActionRepository.getNextActionNumber(session.getSessionID());
         ActionRepository.save(session.getSessionID(), new DoUndo(user.getUserID()), actionNum);
 
-        // 广播悔棋结果
         ObjectNode undoMsg = mapper.createObjectNode();
         undoMsg.put("type", "UNDO");
         undoMsg.put("session_id", session.getSessionID().toString());
         undoMsg.put("player_id", user.getUserID().toString());
         undoMsg.put("fen_code", new FENCode(session).toString());
         undoMsg.put("current_side", session.getCurrentSide().name());
-        
+
         ConnectionRegistry.broadcastToSession(session.getSessionID(), undoMsg.toString());
     }
 
-    /**
-     * 请求和棋
-     * 参数: session_id
-     */
     private void handleDrawRequest(ChannelHandlerContext ctx, JsonNode json, User user) throws Exception {
         Session session = validateSessionAccess(ctx, json, user);
         if (session == null) return;
 
-        // 记录到数据库
         int actionNum = ActionRepository.getNextActionNumber(session.getSessionID());
         ActionRepository.save(session.getSessionID(), new DoDrawRequest(user.getUserID()), actionNum);
 
-        // 通知对方
         ObjectNode drawReqMsg = mapper.createObjectNode();
         drawReqMsg.put("type", "DRAW_REQUEST");
         drawReqMsg.put("session_id", session.getSessionID().toString());
@@ -486,21 +502,15 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
         ConnectionRegistry.broadcastToSession(session.getSessionID(), drawReqMsg.toString());
     }
 
-    /**
-     * 回应和棋
-     * 参数: session_id, accepted (true/false)
-     */
     private void handleDrawReply(ChannelHandlerContext ctx, JsonNode json, User user) throws Exception {
         Session session = validateSessionAccess(ctx, json, user);
         if (session == null) return;
 
         boolean accepted = json.has("accepted") && json.get("accepted").asBoolean();
 
-        // 记录到数据库
         int actionNum = ActionRepository.getNextActionNumber(session.getSessionID());
         ActionRepository.save(session.getSessionID(), new DoDrawReply(user.getUserID(), accepted), actionNum);
 
-        // 广播结果
         ObjectNode drawReplyMsg = mapper.createObjectNode();
         drawReplyMsg.put("type", "DRAW_REPLY");
         drawReplyMsg.put("session_id", session.getSessionID().toString());
@@ -518,24 +528,17 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
         ConnectionRegistry.broadcastToSession(session.getSessionID(), drawReplyMsg.toString());
     }
 
-    /**
-     * 认输
-     * 参数: session_id
-     */
     private void handleResign(ChannelHandlerContext ctx, JsonNode json, User user) throws Exception {
         Session session = validateSessionAccess(ctx, json, user);
         if (session == null) return;
 
-        // 确定胜者
         UUID winnerId = user.getUserID().equals(session.getRedPlayerID()) 
             ? session.getBlackPlayerID() 
             : session.getRedPlayerID();
 
-        // 记录到数据库
         int actionNum = ActionRepository.getNextActionNumber(session.getSessionID());
         ActionRepository.save(session.getSessionID(), new DoResign(user.getUserID()), actionNum);
 
-        // 广播结果
         ObjectNode resignMsg = mapper.createObjectNode();
         resignMsg.put("type", "RESIGN");
         resignMsg.put("session_id", session.getSessionID().toString());
@@ -545,14 +548,8 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
         resignMsg.put("message", "Game ended. " + user.username + " resigned.");
         
         ConnectionRegistry.broadcastToSession(session.getSessionID(), resignMsg.toString());
-
-        // TODO: 更新 Session 状态为结束
     }
 
-    /**
-     * 获取当前游戏状态
-     * 参数: session_id
-     */
     private void handleGetState(ChannelHandlerContext ctx, JsonNode json, User user) throws Exception {
         Session session = validateSessionAccess(ctx, json, user);
         if (session == null) return;
@@ -571,7 +568,82 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
         sendJson(ctx, stateMsg);
     }
 
-    // ==================== Utility Methods ====================
+    // ==================== Utility ====================
+
+    /**
+     * 用户重连时发送恢复状态
+     * 包括：pending sessions（发出和收到的邀请）和 ongoing session（进行中的对局）
+     */
+    private void sendReconnectState(ChannelHandlerContext ctx, User user) {
+        ObjectNode stateMsg = mapper.createObjectNode();
+        stateMsg.put("type", "RECONNECT_STATE");
+        
+        // 1. 检查进行中的对局
+        Session ongoingSession = GameSessionManager.getSessionByUser(user.getUserID());
+        if (ongoingSession != null) {
+            // 重新加入 session 的 channel group
+            ConnectionRegistry.joinSession(ongoingSession.getSessionID(), ctx.channel());
+            
+            ObjectNode sessionNode = mapper.createObjectNode();
+            sessionNode.put("session_id", ongoingSession.getSessionID().toString());
+            sessionNode.put("fen_code", new FENCode(ongoingSession).toString());
+            sessionNode.put("current_side", ongoingSession.getCurrentSide().name());
+            sessionNode.put("current_player_id", ongoingSession.getCurrentPlayerID().toString());
+            sessionNode.put("red_player_id", ongoingSession.getRedPlayerID().toString());
+            sessionNode.put("black_player_id", ongoingSession.getBlackPlayerID().toString());
+            sessionNode.put("is_timed", ongoingSession.isTimed());
+            sessionNode.put("move_count", ongoingSession.getBoardHistory().size() - 1);
+            
+            // 添加走棋历史
+            ArrayNode movesArray = mapper.createArrayNode();
+            for (MoveOnBoardNotated m : ongoingSession.getMovesHistory()) {
+                ObjectNode moveNode = mapper.createObjectNode();
+                moveNode.put("from_x", m.from.getX());
+                moveNode.put("from_y", m.from.getY());
+                moveNode.put("to_x", m.to.getX());
+                moveNode.put("to_y", m.to.getY());
+                moveNode.put("notation_chn", m.getNotationChn());
+                moveNode.put("notation_eng", m.getNotationEng());
+                movesArray.add(moveNode);
+            }
+            sessionNode.set("moves_history", movesArray);
+            
+            stateMsg.set("ongoing_session", sessionNode);
+        }
+        
+        // 2. 获取所有 pending sessions（发出和收到的邀请）
+        List<PendingSession> pendingSessions = PendingSession.findAllByUser(user.getUserID(), user.username);
+        if (!pendingSessions.isEmpty()) {
+            ArrayNode invitesArray = mapper.createArrayNode();
+            
+            for (PendingSession p : pendingSessions) {
+                ObjectNode inviteNode = mapper.createObjectNode();
+                inviteNode.put("session_id", p.sessionId.toString());
+                inviteNode.put("creator_username", p.creatorUsername);
+                inviteNode.put("target_username", p.targetUsername);
+                inviteNode.put("is_creator", user.getUserID().equals(p.creatorId));
+                inviteNode.put("your_side", user.getUserID().equals(p.creatorId) 
+                    ? (p.creatorIsRed ? "RED" : "BLACK") 
+                    : (p.creatorIsRed ? "BLACK" : "RED"));
+                inviteNode.put("is_timed", p.isTimed);
+                inviteNode.put("duration", p.durationPerSide);
+                inviteNode.put("fen_code", p.initialLayout.toString());
+                inviteNode.put("creator_ready", p.creatorReady);
+                inviteNode.put("target_ready", p.targetReady);
+                inviteNode.put("target_joined", p.targetId != null);
+                invitesArray.add(inviteNode);
+            }
+            
+            stateMsg.set("pending_sessions", invitesArray);
+        }
+        
+        // 只有在有状态需要恢复时才发送
+        if (ongoingSession != null || !pendingSessions.isEmpty()) {
+            stateMsg.put("has_ongoing_session", ongoingSession != null);
+            stateMsg.put("pending_session_count", pendingSessions.size());
+            sendJson(ctx, stateMsg);
+        }
+    }
 
     @Override
     public void userEventTriggered(ChannelHandlerContext ctx, Object evt) {

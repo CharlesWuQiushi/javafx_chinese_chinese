@@ -16,10 +16,6 @@ import io.netty.util.CharsetUtil;
 
 import java.util.concurrent.TimeUnit;
 
-/**
- * 基于 Netty 的加密 TCP 持久连接服务器
- * 处理实时对战通信
- */
 public class NettyTcpServer {
     private final int port;
     private EventLoopGroup bossGroup;
@@ -31,7 +27,10 @@ public class NettyTcpServer {
     }
 
     public void start() throws Exception {
-        // 生成自签名证书（生产环境应使用正式证书）
+        if (DatabaseManager.isLoaded() == false) {
+            System.err.println("Failed to connect to the database. TCP server not started.");
+            return;
+        }
         SelfSignedCertificate ssc = new SelfSignedCertificate();
         SslContext sslCtx = SslContextBuilder.forServer(ssc.certificate(), ssc.privateKey()).build();
 
@@ -46,16 +45,11 @@ public class NettyTcpServer {
                     @Override
                     protected void initChannel(SocketChannel ch) {
                         ChannelPipeline p = ch.pipeline();
-                        // SSL/TLS 加密
                         p.addLast("ssl", sslCtx.newHandler(ch.alloc()));
-                        // 心跳检测：60秒无读写则触发
                         p.addLast("idle", new IdleStateHandler(60, 30, 0, TimeUnit.SECONDS));
-                        // JSON 对象解码（按 {} 边界分割）
                         p.addLast("jsonDecoder", new JsonObjectDecoder());
-                        // 字符串编解码
                         p.addLast("stringDecoder", new StringDecoder(CharsetUtil.UTF_8));
                         p.addLast("stringEncoder", new StringEncoder(CharsetUtil.UTF_8));
-                        // 业务处理器
                         p.addLast("handler", new TcpCommandHandler());
                     }
                 })

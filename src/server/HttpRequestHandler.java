@@ -1,5 +1,6 @@
 package server;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -7,11 +8,11 @@ import io.netty.buffer.Unpooled;
 import io.netty.channel.*;
 import io.netty.handler.codec.http.*;
 import io.netty.util.CharsetUtil;
+import server.ActionRepository.ActionRecord;
+import server.SessionRepository.SessionRecord;
 
 import java.nio.charset.StandardCharsets;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 @ChannelHandler.Sharable
@@ -26,12 +27,19 @@ public class HttpRequestHandler extends SimpleChannelInboundHandler<FullHttpRequ
 
         if (method != HttpMethod.POST) {
             sendResponse(ctx, HttpResponseStatus.METHOD_NOT_ALLOWED, 
-                "{\"error\": \"Only POST method is allowed\"}");
+                error("Only POST method is allowed"));
             return;
         }
 
         String body = request.content().toString(StandardCharsets.UTF_8);
-        Map<String, String> params = parseJsonSimple(body);
+        JsonNode params;
+        try {
+            params = objectMapper.readTree(body);
+        } catch (Exception e) {
+            sendResponse(ctx, HttpResponseStatus.BAD_REQUEST, 
+                error("Invalid JSON format"));
+            return;
+        }
 
         String response;
         HttpResponseStatus status;
@@ -59,35 +67,53 @@ public class HttpRequestHandler extends SimpleChannelInboundHandler<FullHttpRequ
                         HttpResponseStatus.UNAUTHORIZED : HttpResponseStatus.OK;
                 }
                 default -> {
-                    response = "{\"error\": \"Unknown endpoint\"}";
+                    response = error("Unknown endpoint");
                     status = HttpResponseStatus.NOT_FOUND;
                 }
             }
         } catch (Exception e) {
             e.printStackTrace();
-            response = "{\"error\": \"Internal server error: " + e.getMessage() + "\"}";
+            response = error("Internal server error: " + e.getMessage());
             status = HttpResponseStatus.INTERNAL_SERVER_ERROR;
         }
 
         sendResponse(ctx, status, response);
     }
 
-    private String handleRegister(Map<String, String> params) throws Exception {
-        String username = params.get("username");
-        String password = params.get("password");
+    private static String error(String message) {
+        return "{\"error\": \"" + message.replace("\"", "\\\"") + "\"}";
+    }
+
+    private static String getString(JsonNode node, String field) {
+        JsonNode child = node.get(field);
+        if (child == null || child.isNull()) return null;
+        String value = child.asText();
+        return value.isBlank() ? null : value;
+    }
+    private static int getInt(JsonNode node, String field, int defaultValue) {
+        JsonNode child = node.get(field);
+        if (child == null || child.isNull()) return defaultValue;
+        return child.asInt(defaultValue);
+    }
+
+    private String handleRegister(JsonNode params) throws Exception {
+        String username = getString(params, "username");
+        String password = getString(params, "password");
 
         if (username == null || password == null) {
-            return "{\"error\": \"username and password are required\"}";
+            return error("username and password are required");
         }
-        if (username.length() < User.USERNAME_MIN_LENGTH
-            || username.length() > User.USERNAME_MAX_LENGTH) {
-            return "{\"error\": \"username must be " + User.USERNAME_MIN_LENGTH + "-" + User.USERNAME_MAX_LENGTH + " characters\"}";
+        if (!User.isValidUsername(username)) {
+            return error("username must be " + User.USERNAME_MIN_LENGTH + "-"
+                + User.USERNAME_MAX_LENGTH + " characters and contain only letters, digits, '_' or '-'");
         }
-        if (password.length() < User.PASSWORD_MIN_LENGTH) {
-            return "{\"error\": \"password must be at least " + User.PASSWORD_MIN_LENGTH + " characters\"}";
+        if (!User.isValidPassword(password)) {
+            return error("password must be " + User.PASSWORD_MIN_LENGTH + "-"
+                + User.PASSWORD_MAX_LENGTH + " characters and contain at least one uppercase letter, "
+                + "one lowercase letter, and one digit");
         }
         if (UserRepository.findByUsername(username) != null) {
-            return "{\"error\": \"username already exists\"}";
+            return error("username already exists");
         }
 
         User user = new User(username, password);
@@ -98,22 +124,28 @@ public class HttpRequestHandler extends SimpleChannelInboundHandler<FullHttpRequ
         );
     }
 
-    private String handleLogin(Map<String, String> params) throws Exception {
-        String username = params.get("username");
-        String password = params.get("password");
+    private String handleLogin(JsonNode params) throws Exception {
+        String username = getString(params, "username");
+        String password = getString(params, "password");
 
         if (username == null || password == null) {
-            return "{\"error\": \"username and password are required\"}";
+            return error("username and password are required");
+        }
+        if (!User.isValidUsername(username)) {
+            return error("invalid username format");
+        }
+        if (!User.isValidPassword(password)) {
+            return error("invalid password format");
         }
 
         User user = UserRepository.findByUsername(username);
         if (user == null) {
-            return "{\"error\": \"user not found\"}";
+            return error("user not found");
         }
 
         Object result = user.verify(password);
         if (result instanceof Boolean && !(Boolean) result) {
-            return "{\"error\": \"invalid password\"}";
+            return error("invalid password");
         }
 
         String token = (String) result;
@@ -125,37 +157,24 @@ public class HttpRequestHandler extends SimpleChannelInboundHandler<FullHttpRequ
         );
     }
 
-    /**
-     * - token: 必须
-     * - username: 可选，对手用户名
-     * - start: 可选，起始索引（默认0）
-     * - end: 可选，结束索引（默认19）
-     */
-    private String handleSessions(Map<String, String> params) throws Exception {
-        String token = params.get("token");
-        if (token == null || token.isBlank()) {
-            return "{\"error\": \"token is required\"}";
+    private String handleSessions(JsonNode params) throws Exception {
+        String token = getString(params, "token");
+        if (token == null) {
+            return error("token is required");
         }
         User user = UserRepository.findByToken(token);
         if (user == null) {
-            return "{\"error\": \"invalid or expired token\"}";
+            return error("invalid or expired token");
         }
 
-        String oppUsername = params.get("username"); // 可选，为 null 时不筛选
-        int start = 0;
-        int end = SessionRepository.MAX_SESSION_PER_QUERY - 1;
-        try {
-            if (params.get("start") != null)
-                start = Integer.parseInt(params.get("start"));
-            if (params.get("end") != null)
-                end = Integer.parseInt(params.get("end"));
-        } catch (NumberFormatException e) {
-            return "{\"error\": \"start and end must be integers\"}";
-        }
-        start = Math.max (0, start);
-        end = Math.min (end, start + SessionRepository.MAX_SESSION_PER_QUERY - 1);
+        String oppUsername = getString(params, "username"); // 可选，为 null 时不筛选
+        int start = getInt(params, "start", 0);
+        int end = getInt(params, "end", SessionRepository.MAX_SESSION_PER_QUERY - 1);
+        
+        start = Math.max(0, start);
+        end = Math.min(end, start + SessionRepository.MAX_SESSION_PER_QUERY - 1);
         if (end < start)
-            return "{\"error\": \"end must be >= start\"}";
+            return error("end must be not less than start");
 
         var sessions = SessionRepository.findSessionsByUser(
             user.getUserID(), oppUsername, start, end);
@@ -177,39 +196,37 @@ public class HttpRequestHandler extends SimpleChannelInboundHandler<FullHttpRequ
         return jB.toString();
     }
 
-    private String handleSession(Map<String, String> params) throws Exception {
-        String token = params.get("token");
-        String sessionIdStr = params.get("session_id");
+    private String handleSession(JsonNode params) throws Exception {
+        String token = getString(params, "token");
+        String sessionIdStr = getString(params, "session_id");
 
-        if (token == null || token.isBlank()) {
-            return "{\"error\": \"token is required\"}";
+        if (token == null) {
+            return error("token is required");
         }
-        if (sessionIdStr == null || sessionIdStr.isBlank()) {
-            return "{\"error\": \"session_id is required\"}";
+        if (sessionIdStr == null) {
+            return error("session_id is required");
         }
 
         User user = UserRepository.findByToken(token);
         if (user == null) {
-            return "{\"error\": \"invalid or expired token\"}";
+            return error("invalid or expired token");
         }
         UUID sessionId;
         try {
             sessionId = UUID.fromString(sessionIdStr);
         } catch (IllegalArgumentException e) {
-            return "{\"error\": \"invalid session_id format\"}";
+            return error("invalid session_id format");
         }
-        SessionRepository.SessionRecord session = SessionRepository.findById(sessionId);
+        SessionRecord session = SessionRepository.findById(sessionId);
         if (session == null) {
-            return "{\"error\": \"session not found\"}";
+            return error("session not found");
         }
         UUID userId = user.getUserID();
         if (!userId.equals(session.redPlayerId) && !userId.equals(session.blackPlayerId)) {
-            return "{\"error\": \"access denied: you are not a participant of this session\"}";
+            return error("access denied: you are not a participant of this session");
         }
 
-        List<ActionRepository.ActionRecord> actions = ActionRepository.findBySession(sessionId);
-
-        // 使用 Jackson 构建 JSON 响应
+        List<ActionRecord> actions = ActionRepository.findBySession(sessionId);
         ObjectNode root = objectMapper.createObjectNode();
         root.put("success", true);
 
@@ -227,7 +244,7 @@ public class HttpRequestHandler extends SimpleChannelInboundHandler<FullHttpRequ
 
         // Actions 列表
         ArrayNode actionsArray = objectMapper.createArrayNode();
-        for (ActionRepository.ActionRecord action : actions) {
+        for (ActionRecord action : actions) {
             ObjectNode aNode = objectMapper.createObjectNode();
             aNode.put("actionId", action.actionId);
             aNode.put("actionNumber", action.actionNumber);
@@ -235,7 +252,6 @@ public class HttpRequestHandler extends SimpleChannelInboundHandler<FullHttpRequ
             aNode.put("actionType", action.actionType.name());
             aNode.put("timestamp", action.timestamp != null ? action.timestamp.toString() : null);
 
-            // 根据 action 类型添加特定字段
             switch (action.actionType) {
                 case INIT -> {
                     aNode.put("fenCode", action.fenCode);
@@ -259,26 +275,6 @@ public class HttpRequestHandler extends SimpleChannelInboundHandler<FullHttpRequ
         root.put("actionCount", actions.size());
 
         return objectMapper.writeValueAsString(root);
-    }
-
-    private static Map<String, String> parseJsonSimple(String json) {
-        Map<String, String> result = new HashMap<>();
-        if (json == null || json.isBlank()) return result;
-
-        json = json.trim();
-        if (json.startsWith("{")) json = json.substring(1);
-        if (json.endsWith("}")) json = json.substring(0, json.length() - 1);
-
-        String[] pairs = json.split(",");
-        for (String pair : pairs) {
-            String[] kv = pair.split(":", 2);
-            if (kv.length == 2) {
-                String key = kv[0].trim().replace("\"", "");
-                String value = kv[1].trim().replace("\"", "");
-                result.put(key, value);
-            }
-        }
-        return result;
     }
 
     private static void sendResponse(ChannelHandlerContext ctx, HttpResponseStatus status, String content) {

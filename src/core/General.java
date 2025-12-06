@@ -30,7 +30,6 @@ public class General extends Piece {
 		if (locs.isEmpty()) return dests;
 		var loc = locs.get (0);
 		if (loc.x != pob.x) return dests;
-		boolean blocked = false;
 		int y1 = Math.min (loc.y, pob.y);
 		int y2 = Math.max (loc.y, pob.y);
 		for (int y = y1 + 1; y < y2; y++)

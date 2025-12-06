@@ -1,6 +1,9 @@
 package server;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -11,12 +14,13 @@ import core.FENCode;
  * 在双方都准备好之前暂存创建信息
  */
 public class PendingSession {
-    
-    // 待确认的 Session 映射：Session ID -> PendingSession
+
+    // sessionId -> PendingSession
     private static final Map<UUID, PendingSession> pendingSessions = new ConcurrentHashMap<>();
-    
-    // 用户名 -> 待确认的 Session ID（用于查找对某用户的邀请）
-    private static final Map<String, UUID> invitations = new ConcurrentHashMap<>();
+    // targetUsername -> Set<sessionId> (一个用户可以收到多个邀请)
+    private static final Map<String, Set<UUID>> invitationsToTarget = new ConcurrentHashMap<>();
+    // creatorId -> Set<sessionId> (一个用户可以发出多个邀请)
+    private static final Map<UUID, Set<UUID>> invitationsByCreator = new ConcurrentHashMap<>();
 
     public final UUID sessionId;
     public final UUID creatorId;
@@ -44,75 +48,116 @@ public class PendingSession {
         this.durationPerSide = durationPerSide;
     }
 
-    /**
-     * 创建并注册一个待确认的 Session
-     */
     public static PendingSession create(UUID creatorId, String creatorUsername, String targetUsername,
                                         boolean creatorIsRed, FENCode initialLayout,
                                         boolean isTimed, int durationPerSide) {
-        // 检查是否已有对该用户的邀请
-        UUID existingInvite = invitations.get(targetUsername);
-        if (existingInvite != null) {
-            // 移除旧邀请
-            pendingSessions.remove(existingInvite);
-        }
-        
         PendingSession pending = new PendingSession(
             creatorId, creatorUsername, targetUsername,
             creatorIsRed, initialLayout, isTimed, durationPerSide
         );
         
         pendingSessions.put(pending.sessionId, pending);
-        invitations.put(targetUsername, pending.sessionId);
+        
+        // 记录 target 收到的邀请
+        invitationsToTarget.computeIfAbsent(targetUsername, k -> ConcurrentHashMap.newKeySet())
+            .add(pending.sessionId);
+        
+        // 记录 creator 发出的邀请
+        invitationsByCreator.computeIfAbsent(creatorId, k -> ConcurrentHashMap.newKeySet())
+            .add(pending.sessionId);
         
         return pending;
     }
 
-    /**
-     * 根据 Session ID 获取
-     */
     public static PendingSession get(UUID sessionId) {
         return pendingSessions.get(sessionId);
     }
 
-    /**
-     * 根据目标用户名查找邀请
-     */
-    public static PendingSession findByTargetUsername(String username) {
-        UUID sessionId = invitations.get(username);
-        if (sessionId != null) {
-            return pendingSessions.get(sessionId);
+    /** 获取用户收到的所有邀请 */
+    public static List<PendingSession> findAllByTargetUsername(String username) {
+        Set<UUID> sessionIds = invitationsToTarget.get(username);
+        if (sessionIds == null || sessionIds.isEmpty()) {
+            return new ArrayList<>();
         }
-        return null;
+        List<PendingSession> result = new ArrayList<>();
+        for (UUID id : sessionIds) {
+            PendingSession p = pendingSessions.get(id);
+            if (p != null) result.add(p);
+        }
+        return result;
     }
 
-    /**
-     * 移除待确认的 Session
-     */
+    /** 获取用户发出的所有邀请 */
+    public static List<PendingSession> findAllByCreatorId(UUID creatorId) {
+        Set<UUID> sessionIds = invitationsByCreator.get(creatorId);
+        if (sessionIds == null || sessionIds.isEmpty()) {
+            return new ArrayList<>();
+        }
+        List<PendingSession> result = new ArrayList<>();
+        for (UUID id : sessionIds) {
+            PendingSession p = pendingSessions.get(id);
+            if (p != null) result.add(p);
+        }
+        return result;
+    }
+
+    /** 获取与用户相关的所有 pending sessions（包括发出和收到的） */
+    public static List<PendingSession> findAllByUser(UUID userId, String username) {
+        List<PendingSession> result = new ArrayList<>();
+        // 发出的邀请
+        result.addAll(findAllByCreatorId(userId));
+        // 收到的邀请
+        result.addAll(findAllByTargetUsername(username));
+        return result;
+    }
+
     public static void remove(UUID sessionId) {
         PendingSession pending = pendingSessions.remove(sessionId);
         if (pending != null) {
-            invitations.remove(pending.targetUsername);
+            // 从 target 索引中移除
+            Set<UUID> targetSet = invitationsToTarget.get(pending.targetUsername);
+            if (targetSet != null) {
+                targetSet.remove(sessionId);
+                if (targetSet.isEmpty()) {
+                    invitationsToTarget.remove(pending.targetUsername);
+                }
+            }
+            // 从 creator 索引中移除
+            Set<UUID> creatorSet = invitationsByCreator.get(pending.creatorId);
+            if (creatorSet != null) {
+                creatorSet.remove(sessionId);
+                if (creatorSet.isEmpty()) {
+                    invitationsByCreator.remove(pending.creatorId);
+                }
+            }
         }
     }
 
-    /**
-     * 检查双方是否都已准备
-     */
+    /** 取消用户收到的所有邀请（除了指定的 exceptSessionId），返回被取消的邀请列表 */
+    public static List<PendingSession> cancelAllInvitesTo(String targetUsername, UUID exceptSessionId) {
+        List<PendingSession> cancelled = new ArrayList<>();
+        Set<UUID> sessionIds = invitationsToTarget.get(targetUsername);
+        if (sessionIds != null) {
+            for (UUID id : new ArrayList<>(sessionIds)) { // 复制以避免并发修改
+                if (!id.equals(exceptSessionId)) {
+                    PendingSession p = get(id);
+                    if (p != null) {
+                        cancelled.add(p);
+                        remove(id);
+                    }
+                }
+            }
+        }
+        return cancelled;
+    }
+
     public boolean bothReady() {
         return creatorReady && targetReady;
     }
 
-    /**
-     * 获取红方玩家 ID
-     */
     public UUID getRedPlayerId() {
         return creatorIsRed ? creatorId : targetId;
     }
-
-    /**
-     * 获取黑方玩家 ID
-     */
     public UUID getBlackPlayerId() {
         return creatorIsRed ? targetId : creatorId;
     }

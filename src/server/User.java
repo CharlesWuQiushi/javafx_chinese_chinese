@@ -19,9 +19,47 @@ public class User {
 	public static final int USERNAME_MIN_LENGTH = 3;
 	public static final int USERNAME_MAX_LENGTH = 20;
 	public static final int PASSWORD_MIN_LENGTH = 6;
+	public static final int PASSWORD_MAX_LENGTH = 64;
 
 	private static final SecureRandom secureRandom = new SecureRandom();
 	private static final Base64.Encoder base64Encoder = Base64.getUrlEncoder();
+
+	public boolean isValidUsername() {
+		return isValidUsername(username);
+	}
+	public static boolean isValidUsername(String username) {
+		int len = username.length();
+		if (!(len >= USERNAME_MIN_LENGTH && len <= USERNAME_MAX_LENGTH))
+			return false;
+		for (char c : username.toCharArray()) {
+			if (!Character.isLetterOrDigit(c) && c != '_' && c != '-')
+				return false;
+		}
+		return true;
+	}
+
+	// Acceptable special characters: !@#$%^&*()_+-=[]{}|;':",./<>?`~
+	private static final String SPECIAL_CHARS = "!@#$%^&*()_+-=[]{}|;':\",./<>?`~";
+
+	public static boolean isValidPassword(String password) {
+		int len = password.length();
+		if (!(len >= PASSWORD_MIN_LENGTH && len <= PASSWORD_MAX_LENGTH))
+			return false;
+		
+		boolean hasUpper = false;
+		boolean hasLower = false;
+		boolean hasDigit = false;
+
+		for (char c : password.toCharArray()) {
+			if (Character.isUpperCase(c)) hasUpper = true;
+			else if (Character.isLowerCase(c)) hasLower = true;
+			else if (Character.isDigit(c)) hasDigit = true;
+			else if (SPECIAL_CHARS.indexOf(c) >= 0);
+			else return false; // Invalid character
+		}
+		
+		return hasUpper && hasLower && hasDigit;
+	}
 
 	public static String generateToken() {
 		byte[] randomBytes = new byte[24];
@@ -37,14 +75,16 @@ public class User {
 	public UUID getUserID() {
 		return userID;
 	}
-
-	/**
-	 * 无参构造函数（用于从数据库恢复）
-	 */
-	User() {
-	}
+	
+	public User() {}
 
 	public User (String username, String password) {
+		if (!isValidUsername(username)) {
+			throw new IllegalArgumentException("Invalid username");
+		}
+		if (!isValidPassword(password)) {
+			throw new IllegalArgumentException("Invalid password");
+		}
 		this.username = username;
 		this.userID = UUID.randomUUID();
 		salt = new byte[16];

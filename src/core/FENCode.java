@@ -61,6 +61,10 @@ public class FENCode {
 	public static FENCode encode (Board board) {
 		return new FENCode (board);
 	}
+	@Override
+	public String toString () {
+		return data;
+	}
 
 	public void decodeToBoard (Board board) {
 		if (board == null)

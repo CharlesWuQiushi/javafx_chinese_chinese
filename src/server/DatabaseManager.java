@@ -2,10 +2,6 @@ package server;
 
 import java.sql.*;
 
-/**
- * PostgreSQL 数据库管理器
- * 负责连接管理和表初始化
- */
 public class DatabaseManager {
     private static final String HOST = "localhost";
     private static final int PORT = 15454;
@@ -14,8 +10,11 @@ public class DatabaseManager {
     private static final String PASSWORD = "wu_zhang_chessSQL";
 
     private static Connection connection;
+    private static boolean loaded = false;
 
     public static Connection getConnection() throws SQLException {
+        if (!loaded)
+            throw new SQLException("DatabaseManager not initialized.");
         if (connection == null || connection.isClosed()) {
             String url = String.format("jdbc:postgresql://%s:%d/%s", HOST, PORT, DATABASE);
             connection = DriverManager.getConnection(url, USER, PASSWORD);
@@ -24,11 +23,14 @@ public class DatabaseManager {
         return connection;
     }
 
+    public static boolean isLoaded() {
+        return loaded;
+    }
+
     public static void initialize() throws SQLException {
         Connection conn = getConnection();
         Statement stmt = conn.createStatement();
 
-        // 创建 users 表
         String createUsersTable = """
             CREATE TABLE IF NOT EXISTS users (
                 user_id UUID PRIMARY KEY,
@@ -43,7 +45,6 @@ public class DatabaseManager {
         stmt.execute(createUsersTable);
         System.out.println("Table 'users' initialized.");
 
-        // 创建 sessions 表（对局记录）
         String createSessionsTable = """
             CREATE TABLE IF NOT EXISTS sessions (
                 session_id UUID PRIMARY KEY,
@@ -59,8 +60,6 @@ public class DatabaseManager {
         stmt.execute(createSessionsTable);
         System.out.println("Table 'sessions' initialized.");
 
-        // 创建 actions 表（所有用户行为记录）
-        // action_type: INIT, MOVE, UNDO, DRAW_REQUEST, DRAW_REPLY, RESIGN, TIMEOUT 等
         String createActionsTable = """
             CREATE TABLE IF NOT EXISTS actions (
                 action_id SERIAL PRIMARY KEY,
@@ -92,22 +91,19 @@ public class DatabaseManager {
             ON actions(session_id, action_type)
             """;
         stmt.execute(createActionTypeIndex);
-
+        loaded = true;
         stmt.close();
         System.out.println("Database initialization complete.");
     }
 
-    /**
-     * 关闭数据库连接
-     */
     public static void close() {
-        if (connection != null) {
-            try {
-                connection.close();
-                System.out.println("Database connection closed.");
-            } catch (SQLException e) {
-                e.printStackTrace();
-            }
+        if (connection == null) return;
+        try {
+            connection.close();
+            loaded = false;
+            System.out.println("Database connection closed.");
+        } catch (SQLException e) {
+            e.printStackTrace();
         }
     }
 }

@@ -6,7 +6,7 @@ public enum Verdict {
 	ONGOING(""),
 	CHECK("将军"),
 	CHECKMATE("将死"),
-	STALEMATE("和棋"),
+	STALEMATE("困毙"),
 	SUICIDE("自杀"),
 	PERPETUAL_CHECK("长打");
 

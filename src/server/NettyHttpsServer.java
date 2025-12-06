@@ -20,7 +20,10 @@ public class NettyHttpsServer {
     }
 
     public void start() throws Exception {
-        DatabaseManager.initialize();
+        if (DatabaseManager.isLoaded() == false) {
+            System.err.println("Failed to connect to the database. HTTPS server not started.");
+            return;
+        }
         SelfSignedCertificate ssc = new SelfSignedCertificate();
         SslContext sslCtx = SslContextBuilder.forServer(ssc.certificate(), ssc.privateKey()).build();
 
@@ -49,8 +52,8 @@ public class NettyHttpsServer {
             System.out.println("Endpoints:");
             System.out.println("  POST https://localhost:" + port + "/register");
             System.out.println("  POST https://localhost:" + port + "/login");
-            System.out.println("  POST/GET https://localhost:" + port + "/sessions");
-            System.out.println("  POST/GET https://localhost:" + port + "/session");
+            System.out.println("  POST https://localhost:" + port + "/sessions");
+            System.out.println("  POST https://localhost:" + port + "/session");
 
             f.channel().closeFuture().sync();
         } finally {
@@ -61,7 +64,6 @@ public class NettyHttpsServer {
     public void shutdown() {
         if (workerGroup != null) workerGroup.shutdownGracefully();
         if (bossGroup != null) bossGroup.shutdownGracefully();
-        DatabaseManager.close();
     }
 
     public static void main(String[] args) throws Exception {
