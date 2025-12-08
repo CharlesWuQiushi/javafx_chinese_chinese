@@ -1,5 +1,7 @@
 package ui;
 
+import client.HttpsClient;
+import client.TcpClient;
 import core.*;
 import javafx.animation.*;
 import javafx.application.Platform;
@@ -9,18 +11,15 @@ import javafx.scene.control.*;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.AnchorPane;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import javafx.scene.media.Media;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Circle;
-import javafx.stage.Stage;
+import javafx.scene.effect.DropShadow;
 import javafx.util.Duration;
 import session.Session;
-import javafx.geometry.Pos; // 👈 必须导入
-import javafx.scene.text.Text; // 👈 必须导入
-import javafx.scene.text.Font; // 👈 必须导入
-import javafx.scene.effect.DropShadow; // 👈 替代 CSS dropshadow
-import javafx.scene.paint.Color; // 👈 用于 DropShadow
-
 
 import java.net.URL;
 import java.util.*;
@@ -32,21 +31,33 @@ public class ChessboardController implements Initializable {
     // FXML 绑定
     @FXML private AnchorPane boardPane;
     @FXML private ImageView boardBackground;
-    @FXML private VBox historyButtons;
+    @FXML private VBox historyRows;
     @FXML private ScrollPane historyScrollPane;
     @FXML private Button undoButton;
     @FXML private Button drawButton;
     @FXML private Button resignButton;
 
+    // FXML 绑定 - 回放模式相关
+    @FXML private Label historyTitle;
+    @FXML private HBox replayNavButtons;
+    @FXML private Button btnFirst;
+    @FXML private Button btnPrev;
+    @FXML private Label replayProgress;
+    @FXML private Button btnNext;
+    @FXML private Button btnLast;
+    @FXML private HBox toolButtonsContainer;
+    @FXML private Button btnBackToLobby;
+
     // 游戏状态
     private Session session;
     private boolean isAnimating = false;
     private final Map<Location, ImageView> pieceViews = new ConcurrentHashMap<>();
-    private final List<Button> historyButtonList = new ArrayList<>();
+    private final List<Button> moveButtonList = new ArrayList<>();
+    private int currentViewingStep = -1;  // 当前查看的步数，-1 表示最新
 
-    private UUID localPlayerID; // 本地玩家ID
-    private boolean isNetworkMode = false; // 是否联机模式// 动画状态
-    private MoveOnBoard currentMove = null; // 正在处理的移动
+    private UUID localPlayerID;
+    private boolean isNetworkMode = false;
+    private MoveOnBoard currentMove = null;
 
     // 棋盘尺寸
     private static final int BOARD_WIDTH = 600;
@@ -54,41 +65,99 @@ public class ChessboardController implements Initializable {
     private static final int CELL_WIDTH = BOARD_WIDTH / 9;
     private static final int CELL_HEIGHT = BOARD_HEIGHT / 10;
 
-    // 网络层接口（抽象，便于替换）这个我不知道咋搞
+    // 网络层接口
     private GameClient gameClient;
+    private String currentSessionId;
+    private TcpClient tcpClient;
 
-    //初始化
+    // ==================== 回放模式（静态配置） ====================
+    
+    private static boolean replayModeEnabled = false;
+    private static HttpsClient.SessionSummary replaySession = null;
+    private static List<HttpsClient.ActionRecord> replayActions = null;
+
+    public static void setReplayMode(HttpsClient.SessionSummary session, 
+                                     List<HttpsClient.ActionRecord> actions) {
+        replayModeEnabled = true;
+        replaySession = session;
+        replayActions = actions;
+    }
+
+    public static void clearReplayMode() {
+        replayModeEnabled = false;
+        replaySession = null;
+        replayActions = null;
+    }
+
+    // 实例字段
+    private boolean isReplayMode = false;
+    private List<HttpsClient.ActionRecord> currentReplayActions;
+    private int replayIndex = 0;
+
     @Override
     public void initialize(URL location, ResourceBundle resources) {
         setupBoardBackground();
         setupEventHandlers();
-        setupNetworkLayer();
+        
+        if (replayModeEnabled) {
+            initReplayMode();
+            clearReplayMode();
+        } else {
+            setupNetworkLayer();
+            
+            ClientEventListener listener = ClientEventListener.getInstance();
+            listener.setChessboardController(this);
+            
+            TcpClient.GameStartInfo pending = listener.getPendingGameStart();
+            if (pending != null) {
+                initNetworkGame(pending, listener.getTcpClient());
+                listener.clearPendingGameStart();
+            } else {
+                // 没有网络游戏时，初始化本地演示模式
+                initLocalDemoMode();
+            }
+        }
     }
 
+    /**
+     * 设置棋盘背景图片
+     */
+    private void setupBoardBackground() {
+        try {
+            Image boardImage = new Image("/img/board_new.png");
+            boardBackground.setImage(boardImage);
+            boardBackground.setFitWidth(BOARD_WIDTH);
+            boardBackground.setFitHeight(BOARD_HEIGHT);
+            boardBackground.setPreserveRatio(false);
+        } catch (Exception e) {
+            System.err.println("⚠️ 无法加载棋盘背景图片: " + e.getMessage());
+        }
+    }
+
+    /**
+     * 设置工具按钮事件处理器
+     */
+    private void setupEventHandlers() {
+        if (undoButton != null) undoButton.setOnAction(e -> handleUndoRequest());
+        if (drawButton != null) drawButton.setOnAction(e -> handleDrawRequest());
+        if (resignButton != null) resignButton.setOnAction(e -> handleResignRequest());
+    }
 
     private void setupNetworkLayer() {
-        this.gameClient = new LocalGameClient(); // 默认使用本地模式
+        this.gameClient = new LocalGameClient();
     }
-   //设置网络客户端（联机时调用）
 
     public void setGameClient(GameClient client) {
         this.gameClient = client;
         this.isNetworkMode = true;
     }
 
-    // 设置会话（支持本地/网络模式）
-
     public void setSession(Session session, UUID localPlayerID) {
         this.session = session;
         this.localPlayerID = localPlayerID;
-
-        // 初始化棋盘
         refreshBoardFromModel();
-
-        // 初始化历史
         refreshHistoryFromModel();
 
-        // 注册状态监听器
         if (isNetworkMode && gameClient instanceof NetworkGameClient) {
             ((NetworkGameClient) gameClient).addStateListener(newState -> {
                 Platform.runLater(() -> {
@@ -100,20 +169,121 @@ public class ChessboardController implements Initializable {
         }
     }
 
-    // ==================== 核心功能 ====================
+    public void initNetworkGame(TcpClient.GameStartInfo info, TcpClient client) {
+        this.currentSessionId = info.sessionId();
+        this.tcpClient = client;
+        this.isNetworkMode = true;
+        
+        // 获取当前用户 ID
+        UUID myId = Main.getCurrentUser() != null ? Main.getCurrentUser().userID() : null;
+        
+        // 解析玩家 ID
+        UUID redPlayerId = parseUUID(info.redPlayerId());
+        UUID blackPlayerId = parseUUID(info.blackPlayerId());
+        
+        // 确定本地玩家 ID
+        this.localPlayerID = myId;
+        
+        // 根据 fenCode 初始化棋盘
+        String fenCode = info.fenCode();
+        FENCode fen = (fenCode != null && !fenCode.isEmpty()) 
+            ? new FENCode(fenCode) 
+            : Board.INITIAL_CODE;
+        
+        // 创建 Session
+        this.session = new Session(redPlayerId, blackPlayerId, fen, false, 0);
+        
+        // 切换到网络客户端
+        this.gameClient = new NetworkGameClient();
+        
+        refreshBoardFromModel();
+        refreshHistoryFromModel();
+    }
 
-    // 刷新棋盘视图（安全线程）
+    private UUID parseUUID(String str) {
+        try {
+            return str != null ? UUID.fromString(str) : null;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    public void handleRemoteMove(TcpClient.MoveInfo move) {
+        Platform.runLater(() -> {
+            if (session == null) return;
+            
+            // 根据服务器返回的坐标获取棋子
+            Location from = new Location(move.fromX(), move.fromY());
+            Location to = new Location(move.toX(), move.toY());
+            
+            PieceOnBoard pob = session.getBoard().at(from);
+            if (pob != null) {
+                // 执行走棋
+                MoveOnBoard mob = new MoveOnBoard(pob, to);
+                MoveOnBoardNotated result = session.move(mob);
+                
+                // 刷新界面
+                refreshBoardFromModel();
+                refreshHistoryFromModel();
+                
+                // 检查特殊状态
+                if (move.isCheck()) {
+                    showCheckAnimation(session.getCurrentSide().opposite());
+                }
+                
+                if (move.verdict() != null && !move.verdict().isEmpty()) {
+                    handleVerdictFromServer(move.verdict());
+                }
+            }
+        });
+    }
+
+    private void handleVerdictFromServer(String verdict) {
+        switch (verdict) {
+            case "CHECKMATE" -> showGameOver("将死！", session.getCurrentSide());
+            case "STALEMATE" -> showGameOver("困毙！", session.getCurrentSide());
+            case "DRAW" -> showGameOver("和棋", null);
+            default -> {}
+        }
+    }
+
+    public void handleRemoteUndo(TcpClient.UndoInfo undo) {
+        Platform.runLater(() -> {
+            if (session == null) return;
+            
+            // 根据服务器返回的 fenCode 恢复棋盘状态
+            String fenCode = undo.fenCode();
+            if (fenCode != null && !fenCode.isEmpty()) {
+                FENCode fen = new FENCode(fenCode);
+                fen.decodeToBoard(session.getBoard());
+                
+                // 同步历史记录（移除最后一步）
+                // 注意：这需要 Session 提供相应方法
+            }
+            
+            refreshBoardFromModel();
+            refreshHistoryFromModel();
+            showInfo("对方进行了悔棋");
+        });
+    }
+
+    public void syncGameState(TcpClient.GameStateInfo state) {
+        Platform.runLater(() -> {
+            this.currentSessionId = state.sessionId();
+            refreshBoardFromModel();
+        });
+    }
+
+    // ==================== 核心功能 ====================
 
     public void refreshBoardFromModel() {
         if (session == null || isAnimating) return;
 
         Platform.runLater(() -> {
-            // 清除现有视图
             pieceViews.clear();
             boardPane.getChildren().clear();
             boardPane.getChildren().add(boardBackground);
 
-            // 重绘所有存活棋子
             Board board = session.getBoard();
             Side currentSide = session.getCurrentSide();
 
@@ -121,14 +291,18 @@ public class ChessboardController implements Initializable {
                 for (int y = 0; y < Board.HEIGHT; y++) {
                     PieceOnBoard pob = board.at(x, y);
                     if (pob != null && pob.isAlive()) {
-                        // 创建棋子视图
                         ImageView pieceView = createPieceView(pob, currentSide);
-                        pieceView.setTranslateX(x * CELL_WIDTH);
-                        pieceView.setTranslateY(y * CELL_HEIGHT);
+                        
+                        // 计算居中位置
+                        double offsetX = (CELL_WIDTH - pieceView.getFitWidth()) / 2;
+                        double offsetY = (CELL_HEIGHT - pieceView.getFitHeight()) / 2;
+                        Location loc = pob.getLocation();
+                        pieceView.setLayoutX(loc.getX() * CELL_WIDTH + offsetX);
+                        pieceView.setLayoutY(loc.getY() * CELL_HEIGHT + offsetY);
+                        
                         pieceViews.put(new Location(x, y), pieceView);
                         boardPane.getChildren().add(pieceView);
 
-                        // 检查将军状态
                         if (isKingInCheck(pob)) {
                             highlightKingInCheck(pob);
                         }
@@ -138,16 +312,11 @@ public class ChessboardController implements Initializable {
         });
     }
 
-   // 检查是否为将/帅且处于被将军状态
-
     private boolean isKingInCheck(PieceOnBoard pob) {
         if (!(pob.getPieceT() == General.$)) return false;
 
-        // 获取当前棋盘状态
         Board board = session.getBoard();
         Side side = pob.getSide();
-
-        // 检查是否有对方棋子可攻击将/帅
         Side opponentSide = side.opposite();
         ArrayList<PieceOnBoard> opponentPieces = board.getOnBoardPieces(opponentSide);
 
@@ -162,14 +331,16 @@ public class ChessboardController implements Initializable {
         return false;
     }
 
-    // 高亮显示被将军的将/帅 - 临时移除（依赖未定义字段）
-
     private void highlightKingInCheck(PieceOnBoard king) {
-        // 临时注释：这个方法依赖 kingView 等未定义字段
-        // 后续修复时添加
+        ImageView kingView = pieceViews.get(king.getLocation());
+        if (kingView != null) {
+            DropShadow redGlow = new DropShadow();
+            redGlow.setColor(Color.RED);
+            redGlow.setRadius(15);
+            redGlow.setSpread(0.5);
+            kingView.setEffect(redGlow);
+        }
     }
-
-  //创建棋子视图（带选中状态）
 
     private ImageView createPieceView(PieceOnBoard pob, Side currentSide) {
         ResID resId = getResId(pob);
@@ -180,29 +351,27 @@ public class ChessboardController implements Initializable {
         view.setFitHeight(CELL_HEIGHT * 0.8);
         view.getStyleClass().add("chess-piece");
 
-        // 设置点击事件
         view.setOnMouseClicked(e -> {
-            if (isAnimating || (isNetworkMode && !isCurrentPlayerTurn())) return;
+            if (isAnimating || isReplayMode) return;
+            if (isNetworkMode && !isCurrentPlayerTurn()) return;
             handlePieceClick(pob, view);
         });
 
-        // 高亮当前回合方的棋子
-        if (pob.getSide() == currentSide && !isNetworkMode) {
-            // 临时注释：DropShadow 未导入
-            // view.setEffect(new DropShadow(10, Color.YELLOW));
+        if (pob.getSide() == currentSide && !isNetworkMode && !isReplayMode) {
+            DropShadow glow = new DropShadow();
+            glow.setColor(Color.GOLD);
+            glow.setRadius(8);
+            view.setEffect(glow);
         }
 
         return view;
     }
 
-    //安全获取棋子资源ID
-
     private ResID getResId(PieceOnBoard pob) {
         if (pob == null) return ResID.rG;
 
-        // 通过类名判断（避免访问 protected 字段）
         String className = pob.getClass().getSimpleName();
-        Side side = pob.getSide(); // 使用公共方法
+        Side side = pob.getSide();
         boolean isRed = side == Side.RED;
 
         if (className.contains("General")) return isRed ? ResID.rG : ResID.bG;
@@ -217,185 +386,170 @@ public class ChessboardController implements Initializable {
 
     // ==================== 交互逻辑 ====================
 
-    // 棋子点击事件
-
     private void handlePieceClick(PieceOnBoard pob, ImageView view) {
-        // 检查是否为当前玩家回合
-        if (!isCurrentPlayerTurn()) {
-            showInfo("等待对手操作");
+        if (isReplayMode) {
+            showInfo("回放模式下无法移动棋子");
             return;
         }
 
-        // 检查是否为当前回合方的棋子
+        if (!isCurrentPlayerTurn()) {
+            showWarning("不是你的回合");
+            return;
+        }
+
         Side currentSide = session.getCurrentSide();
         if (pob.getSide() != currentSide) {
-            showWarning("这不是你的棋子");
+            showWarning("只能移动己方棋子");
             return;
         }
 
-        // 清除之前的选择
         clearSelectionAndIndicators();
-
-        // 选中当前棋子
         view.getStyleClass().add("selected");
-
-        // 显示合法移动位置
         showLegalMoves(pob);
-
-        // 设置目标位置监听器
         setupTargetClickHandler(pob);
     }
-
-    // 显示合法移动位置
 
     private void showLegalMoves(PieceOnBoard pob) {
         ArrayList<MoveOnBoard> legalMoves = pob.legalMoves();
 
         for (MoveOnBoard move : legalMoves) {
-            Location target = move.to;
-
-            // 创建高亮指示器
-            Circle indicator = new Circle(8, Color.RED);
+            Location to = move.to;
+            Circle indicator = new Circle(12);
             indicator.getStyleClass().add("legal-move-indicator");
-            indicator.setTranslateX(target.getX() * CELL_WIDTH + CELL_WIDTH / 2);
-            indicator.setTranslateY(target.getY() * CELL_HEIGHT + CELL_HEIGHT / 2);
-
-            // 检查是否为吃子位置
-            PieceOnBoard targetPiece = session.getBoard().at(target.getX(), target.getY());
-            if (targetPiece != null && targetPiece.isAlive() &&
-                    targetPiece.getSide() != pob.getSide()) {
-                indicator.setFill(Color.ORANGERED); // 吃子位置用橙红色
+            
+            if (session.getBoard().at(to) != null) {
+                indicator.setFill(Color.rgb(220, 53, 69, 0.7));
+            } else {
+                indicator.setFill(Color.rgb(76, 175, 80, 0.6));
             }
-
+            
+            double centerX = to.getX() * CELL_WIDTH + CELL_WIDTH / 2.0;
+            double centerY = to.getY() * CELL_HEIGHT + CELL_HEIGHT / 2.0;
+            indicator.setLayoutX(centerX);
+            indicator.setLayoutY(centerY);
+            
             boardPane.getChildren().add(indicator);
         }
     }
 
-    // 设置目标位置点击处理器
-
     private void setupTargetClickHandler(PieceOnBoard fromPiece) {
         boardPane.setOnMouseClicked(e -> {
-            double x = e.getX();
-            double y = e.getY();
-            int col = (int) (x / CELL_WIDTH);
-            int row = (int) (y / CELL_HEIGHT);
-
-            // 边界检查
-            if (col < 0 || col >= Board.WIDTH || row < 0 || row >= Board.HEIGHT) {
+            double clickX = e.getX();
+            double clickY = e.getY();
+            
+            int targetX = (int) (clickX / CELL_WIDTH);
+            int targetY = (int) (clickY / CELL_HEIGHT);
+            
+            if (targetX < 0 || targetX >= Board.WIDTH || targetY < 0 || targetY >= Board.HEIGHT) {
                 clearSelectionAndIndicators();
                 return;
             }
-
-            Location target = new Location(col, row);
-            MoveOnBoard selectedMove = null;
-
-            // 检查是否为合法移动
-            for (MoveOnBoard move : fromPiece.legalMoves()) {
-                if (move.to.equals(target)) {
-                    selectedMove = move;
+            
+            Location targetLoc = new Location(targetX, targetY);
+            
+            ArrayList<MoveOnBoard> legalMoves = fromPiece.legalMoves();
+            MoveOnBoard validMove = null;
+            for (MoveOnBoard move : legalMoves) {
+                if (move.to.equals(targetLoc)) {
+                    validMove = move;
                     break;
                 }
             }
-
-            if (selectedMove != null) {
-                executeMove(selectedMove);
+            
+            if (validMove != null) {
+                executeMove(validMove);
             } else {
-                playInvalidMoveSound();
-                showInfo("非法移动位置");
+                PieceOnBoard clickedPiece = session.getBoard().at(targetLoc);
+                if (clickedPiece != null && clickedPiece.getSide() == session.getCurrentSide()) {
+                    clearSelectionAndIndicators();
+                    ImageView clickedView = pieceViews.get(targetLoc);
+                    if (clickedView != null) {
+                        handlePieceClick(clickedPiece, clickedView);
+                    }
+                } else {
+                    clearSelectionAndIndicators();
+                }
             }
-
-            clearSelectionAndIndicators();
         });
     }
 
-  // 执行移动（本地或网络）
-
     private void executeMove(MoveOnBoard move) {
         this.currentMove = move;
+        clearSelectionAndIndicators();
 
         if (isNetworkMode) {
-            // 联机模式：发送到服务器
             gameClient.sendMoveRequest(move);
         } else {
-            // 本地模式：直接执行
-            Platform.runLater(() -> {
-                try {
-                    MoveOnBoardNotated result = session.move(move);
-                    handleMoveResult(result);
-                } catch (Exception ex) {
-                    showError("移动失败: " + ex.getMessage());
-                }
-            });
+            MoveOnBoardNotated result = session.move(move);
+            if (result != null) {
+                handleMoveResult(result);
+            }
         }
     }
 
-   // 处理移动结果
-
     private void handleMoveResult(MoveOnBoardNotated result) {
-        // 播放移动音效
         playMoveSound();
-
-        // 检查特殊状态
         checkSpecialVerdict(result);
-
-        // 刷新UI
         refreshBoardFromModel();
         refreshHistoryFromModel();
-
-        // 检查游戏是否结束
         checkGameEnd();
     }
 
-    //检查特殊游戏状态（将军、将死等）
-
     private void checkSpecialVerdict(MoveOnBoardNotated move) {
-        Verdict verdict = move.getVerdict(); // 使用 getter 方法
+        Verdict verdict = move.getVerdict();
 
         switch (verdict) {
-            case CHECK:
-                showCheckAnimation(move.piece.getSide().opposite());
-                showInfo("将军！");
-                break;
-            case CHECKMATE:
-                showGameOver("将死", move.piece.getSide());
-                break;
-            case STALEMATE:
-                showGameOver("和棋（无合法走法）", null);
-                break;
-            case SUICIDE:
-                showWarning("自杀移动");
-                break;
+            case CHECK -> showInfo("将军！");
+            case CHECKMATE -> {
+                Side winner = session.getCurrentSide();
+                showGameOver("将死！", winner);
+            }
+            case STALEMATE -> showGameOver("困毙！", session.getCurrentSide());
+            case SUICIDE -> showWarning("自杀走法无效");
+            default -> {}
         }
     }
 
-  // 显示将军动画
-
     private void showCheckAnimation(Side sideInCheck) {
-        // 闪烁被将军方的将/帅
         ArrayList<Location> kingLocations = session.getBoard().findLocation(General.$, sideInCheck);
         if (!kingLocations.isEmpty()) {
             Location kingLoc = kingLocations.get(0);
             ImageView kingView = pieceViews.get(kingLoc);
             if (kingView != null) {
-                Timeline timeline = new Timeline(
-                        new KeyFrame(Duration.ZERO, new KeyValue(kingView.scaleXProperty(), 1.2)),
-                        new KeyFrame(Duration.ZERO, new KeyValue(kingView.scaleYProperty(), 1.2)),
-                        new KeyFrame(Duration.seconds(0.1), new KeyValue(kingView.scaleXProperty(), 1.0)),
-                        new KeyFrame(Duration.seconds(0.1), new KeyValue(kingView.scaleYProperty(), 1.0))
+                Timeline flash = new Timeline(
+                    new KeyFrame(Duration.ZERO, new KeyValue(kingView.opacityProperty(), 1.0)),
+                    new KeyFrame(Duration.millis(200), new KeyValue(kingView.opacityProperty(), 0.3)),
+                    new KeyFrame(Duration.millis(400), new KeyValue(kingView.opacityProperty(), 1.0))
                 );
-                timeline.setCycleCount(3);
-                timeline.play();
+                flash.setCycleCount(3);
+                flash.play();
             }
         }
     }
-//检查游戏是否结束
 
     private void checkGameEnd() {
-        // 检查是否有玩家认输
-        // if (session.isGameOver()) {
-        //     showGameOver(session.getGameResult().toString(), session.getCurrentSide().opposite());
-        //     disableAllButtons();
-        // }
+        if (session == null) return;
+        
+        Board board = session.getBoard();
+        Side currentSide = session.getCurrentSide();
+        
+        // 检查当前方是否有合法走法
+        ArrayList<PieceOnBoard> pieces = board.getOnBoardPieces(currentSide);
+        boolean hasLegalMove = false;
+        
+        for (PieceOnBoard pob : pieces) {
+            if (!pob.legalMoves().isEmpty()) {
+                hasLegalMove = true;
+                break;
+            }
+        }
+        
+        if (!hasLegalMove) {
+            // 当前方无法走棋 - 困毙
+            Side winner = currentSide.opposite();
+            showGameOver("困毙！", winner);
+            disableAllButtons();
+        }
     }
 
     // ==================== 工具按钮处理 ====================
@@ -406,7 +560,8 @@ public class ChessboardController implements Initializable {
             return;
         }
 
-        ConfirmationDialog.show("确认悔棋", "确定要悔棋吗？", () -> {
+        boolean confirm = ModernDialog.showConfirm(Main.getPrimaryStage(), "确认悔棋", "确定要悔棋吗？");
+        if (confirm) {
             if (isNetworkMode) {
                 gameClient.sendUndoRequest();
             } else {
@@ -418,7 +573,7 @@ public class ChessboardController implements Initializable {
                     showWarning("无法悔棋");
                 }
             }
-        });
+        }
     }
 
     private void handleDrawRequest() {
@@ -427,145 +582,434 @@ public class ChessboardController implements Initializable {
             return;
         }
 
-        ConfirmationDialog.show("请求和棋", "向对手发送和棋请求？", () -> {
+        boolean confirm = ModernDialog.showConfirm(Main.getPrimaryStage(), "请求和棋", "向对手发送和棋请求？");
+        if (confirm) {
             if (isNetworkMode) {
                 gameClient.sendDrawRequest();
             } else {
                 showInfo("和棋请求已发送");
             }
-        });
+        }
     }
 
     private void handleResignRequest() {
-        ConfirmationDialog.show("确认认输", "确定要认输吗？", () -> {
+        boolean confirm = ModernDialog.showConfirm(Main.getPrimaryStage(), "确认认输", "确定要认输吗？");
+        if (confirm) {
             if (isNetworkMode) {
                 gameClient.sendResignRequest();
             } else {
-                if (session.isPlayerInSession(localPlayerID)) {
+                if (session != null && session.isPlayerInSession(localPlayerID)) {
                     session.resign(localPlayerID);
                 }
                 showGameOver("你已认输", session.getCurrentSide().opposite());
                 disableAllButtons();
             }
-        });
+        }
     }
 
     // ==================== UI 辅助方法 ====================
 
     private void clearSelectionAndIndicators() {
-        // 清除棋子选中状态
         for (ImageView view : pieceViews.values()) {
             view.getStyleClass().remove("selected");
         }
-
-        // 清除合法移动指示器
         boardPane.getChildren().removeIf(node ->
                 node.getStyleClass().contains("legal-move-indicator"));
-
-        // 清除目标位置监听器
         boardPane.setOnMouseClicked(null);
     }
 
+    // ==================== 历史按钮相关 ====================
+
     private void refreshHistoryFromModel() {
+        if (session == null || historyRows == null) return;
+        
         Platform.runLater(() -> {
-            historyButtonList.clear();
-            historyButtons.getChildren().clear();
-
-            if (session == null) return;
-
-            List<MoveOnBoardNotated> movesHistory = session.getMovesHistory();
-            for (int i = 0; i < movesHistory.size(); i++) {
-                MoveOnBoardNotated move = movesHistory.get(i);
-                Button button = createHistoryButton(move, i);
-                historyButtonList.add(button);
-                historyButtons.getChildren().add(button);
+            historyRows.getChildren().clear();
+            moveButtonList.clear();
+            
+            List<MoveOnBoardNotated> moves = session.getMovesHistory();
+            
+            for (int round = 0; round < (moves.size() + 1) / 2; round++) {
+                HBox row = createHistoryRow(moves, round);
+                historyRows.getChildren().add(row);
             }
-
-            // 滚动到最新步
-            if (!historyButtonList.isEmpty()) {
-                Platform.runLater(() -> historyScrollPane.setVvalue(1.0));
+            
+            currentViewingStep = moves.size() - 1;
+            if (currentViewingStep >= 0) {
+                updateMoveButtonSelection(currentViewingStep);
+            }
+            
+            if (historyScrollPane != null) {
+                historyScrollPane.setVvalue(1.0);
             }
         });
     }
 
-    private Button createHistoryButton(MoveOnBoardNotated move, int index) {
-        Button button = new Button(move.notationChn);
-        button.getStyleClass().addAll("history-button",
-                (index % 2 == 0) ? "red" : "black");
-        // 临时注释：跳转功能留到后续修复
-        // button.setOnAction(e -> jumpToHistoryStep(index));
-        return button;
+    private HBox createHistoryRow(List<MoveOnBoardNotated> moves, int round) {
+        HBox row = new HBox(5);
+        row.getStyleClass().add("history-row");
+        
+        Label roundLabel = new Label((round + 1) + ".");
+        roundLabel.getStyleClass().add("round-number");
+        roundLabel.setMinWidth(30);
+        row.getChildren().add(roundLabel);
+        
+        int redIndex = round * 2;
+        if (redIndex < moves.size()) {
+            Button redBtn = createMoveButton(moves.get(redIndex), redIndex, true);
+            row.getChildren().add(redBtn);
+            moveButtonList.add(redBtn);
+        }
+        
+        int blackIndex = round * 2 + 1;
+        if (blackIndex < moves.size()) {
+            Button blackBtn = createMoveButton(moves.get(blackIndex), blackIndex, false);
+            row.getChildren().add(blackBtn);
+            moveButtonList.add(blackBtn);
+        } else if (redIndex < moves.size()) {
+            Region placeholder = new Region();
+            placeholder.getStyleClass().add("move-placeholder");
+            placeholder.setMinWidth(85);
+            row.getChildren().add(placeholder);
+        }
+        
+        return row;
+    }
+
+    private Button createMoveButton(MoveOnBoardNotated move, int stepIndex, boolean isRed) {
+        Button btn = new Button(move.getNotationChn());
+        btn.getStyleClass().add("move-button");
+        btn.getStyleClass().add(isRed ? "red" : "black");
+        btn.setUserData(stepIndex);
+        
+        btn.setOnAction(e -> {
+            currentViewingStep = stepIndex;
+            jumpToHistoryStep(stepIndex);
+            updateMoveButtonSelection(stepIndex);
+        });
+        
+        return btn;
+    }
+
+    private void updateMoveButtonSelection(int selectedStep) {
+        for (Button btn : moveButtonList) {
+            int step = (int) btn.getUserData();
+            if (step == selectedStep) {
+                if (!btn.getStyleClass().contains("selected")) {
+                    btn.getStyleClass().add("selected");
+                }
+            } else {
+                btn.getStyleClass().remove("selected");
+            }
+        }
+    }
+
+    private void jumpToHistoryStep(int stepIndex) {
+        if (session == null) return;
+        
+        List<FENCode> boardHistory = session.getBoardHistory();
+        int historyIndex = stepIndex + 1;
+        
+        if (historyIndex < 0 || historyIndex >= boardHistory.size()) {
+            return;
+        }
+        
+        FENCode fen = boardHistory.get(historyIndex);
+        Board tempBoard = new Board(fen);
+        displayBoardSnapshot(tempBoard);
+    }
+
+    private void displayBoardSnapshot(Board board) {
+        Platform.runLater(() -> {
+            boardPane.getChildren().removeIf(node -> 
+                node instanceof ImageView && node != boardBackground);
+            pieceViews.clear();
+            
+            for (Side side : Side.values()) {
+                ArrayList<PieceOnBoard> pieces = board.getOnBoardPieces(side);
+                for (PieceOnBoard pob : pieces) {
+                    if (pob != null && pob.isAlive()) {
+                        ImageView view = createPieceViewReadOnly(pob);
+                        double offsetX = (CELL_WIDTH - view.getFitWidth()) / 2;
+                        double offsetY = (CELL_HEIGHT - view.getFitHeight()) / 2;
+                        view.setLayoutX(pob.getLocation().getX() * CELL_WIDTH + offsetX);
+                        view.setLayoutY(pob.getLocation().getY() * CELL_HEIGHT + offsetY);
+                        boardPane.getChildren().add(view);
+                        pieceViews.put(pob.getLocation(), view);
+                    }
+                }
+            }
+        });
+    }
+
+    private ImageView createPieceViewReadOnly(PieceOnBoard pob) {
+        ResID resId = getResId(pob);
+        Image image = ResourcesManager.getInstance().getImage(resId);
+        
+        ImageView view = new ImageView(image);
+        view.setFitWidth(CELL_WIDTH * 0.8);
+        view.setFitHeight(CELL_HEIGHT * 0.8);
+        view.getStyleClass().add("chess-piece");
+        view.setOpacity(0.95);
+        return view;
+    }
+
+    private void returnToLatestPosition() {
+        if (session == null) return;
+        
+        int latestStep = session.getMovesHistory().size() - 1;
+        if (currentViewingStep != latestStep) {
+            currentViewingStep = latestStep;
+            refreshBoardFromModel();
+            if (latestStep >= 0) {
+                updateMoveButtonSelection(latestStep);
+            }
+        }
+    }
+
+    // ==================== 回放模式 ====================
+
+    private void initReplayMode() {
+        this.isReplayMode = true;
+        this.isNetworkMode = false;
+        this.currentReplayActions = replayActions;
+        this.replayIndex = 0;
+        
+        if (historyTitle != null) {
+            historyTitle.setText("回放模式");
+            historyTitle.getStyleClass().add("replay-mode");
+        }
+        
+        if (replayNavButtons != null) {
+            replayNavButtons.setVisible(true);
+            replayNavButtons.setManaged(true);
+        }
+        
+        if (toolButtonsContainer != null) {
+            toolButtonsContainer.setVisible(false);
+            toolButtonsContainer.setManaged(false);
+        }
+        
+        if (btnBackToLobby != null) {
+            btnBackToLobby.setVisible(true);
+            btnBackToLobby.setManaged(true);
+        }
+        
+        buildReplayHistoryButtons();
+        updateReplayNavState();
+        
+        // 初始化棋盘
+        String fenCode = replaySession != null ? replaySession.fenCode() : null;
+        if (fenCode == null || fenCode.isEmpty()) {
+            fenCode = Board.INITIAL_CODE.toString();
+        }
+        Board initialBoard = new Board(new FENCode(fenCode));
+        displayBoardSnapshot(initialBoard);
+    }
+
+    private void buildReplayHistoryButtons() {
+        if (historyRows == null || currentReplayActions == null) return;
+        
+        historyRows.getChildren().clear();
+        moveButtonList.clear();
+        
+        List<HttpsClient.ActionRecord.Move> moves = currentReplayActions.stream()
+            .filter(a -> a instanceof HttpsClient.ActionRecord.Move)
+            .map(a -> (HttpsClient.ActionRecord.Move) a)
+            .toList();
+        
+        for (int round = 0; round < (moves.size() + 1) / 2; round++) {
+            HBox row = createReplayHistoryRow(moves, round);
+            historyRows.getChildren().add(row);
+        }
+        
+        currentViewingStep = 0;
+        updateReplayNavState();
+    }
+
+    private HBox createReplayHistoryRow(List<HttpsClient.ActionRecord.Move> moves, int round) {
+        HBox row = new HBox(5);
+        row.getStyleClass().add("history-row");
+        
+        Label roundLabel = new Label((round + 1) + ".");
+        roundLabel.getStyleClass().add("round-number");
+        roundLabel.setMinWidth(30);
+        row.getChildren().add(roundLabel);
+        
+        int redIndex = round * 2;
+        if (redIndex < moves.size()) {
+            Button redBtn = createReplayMoveButton(moves.get(redIndex), redIndex, true);
+            row.getChildren().add(redBtn);
+            moveButtonList.add(redBtn);
+        }
+        
+        int blackIndex = round * 2 + 1;
+        if (blackIndex < moves.size()) {
+            Button blackBtn = createReplayMoveButton(moves.get(blackIndex), blackIndex, false);
+            row.getChildren().add(blackBtn);
+            moveButtonList.add(blackBtn);
+        } else if (redIndex < moves.size()) {
+            Region placeholder = new Region();
+            placeholder.getStyleClass().add("move-placeholder");
+            placeholder.setMinWidth(85);
+            row.getChildren().add(placeholder);
+        }
+        
+        return row;
+    }
+
+    private Button createReplayMoveButton(HttpsClient.ActionRecord.Move move, int stepIndex, boolean isRed) {
+        String notation = move.notationChn() != null 
+            ? move.notationChn() 
+            : String.format("(%d,%d)→(%d,%d)", move.fromX(), move.fromY(), move.toX(), move.toY());
+        
+        Button btn = new Button(notation);
+        btn.getStyleClass().add("move-button");
+        btn.getStyleClass().add(isRed ? "red" : "black");
+        btn.setUserData(stepIndex);
+        
+        btn.setOnAction(e -> {
+            replayIndex = stepIndex + 1;
+            jumpToReplayStep(replayIndex);
+            updateMoveButtonSelection(stepIndex);
+        });
+        
+        return btn;
+    }
+
+    @FXML
+    private void onReplayFirst() {
+        replayIndex = 0;
+        jumpToReplayStep(0);
+        updateReplayNavState();
+    }
+
+    @FXML
+    private void onReplayPrev() {
+        if (replayIndex > 0) {
+            replayIndex--;
+            jumpToReplayStep(replayIndex);
+            updateReplayNavState();
+        }
+    }
+
+    @FXML
+    private void onReplayNext() {
+        int maxSteps = countMoveActions();
+        if (replayIndex < maxSteps) {
+            replayIndex++;
+            jumpToReplayStep(replayIndex);
+            updateReplayNavState();
+        }
+    }
+
+    @FXML
+    private void onReplayLast() {
+        replayIndex = countMoveActions();
+        jumpToReplayStep(replayIndex);
+        updateReplayNavState();
+    }
+
+    @FXML
+    private void onBackToLobby() {
+        Main.switchScene("/ui/resources/GameLobby.fxml", "中国象棋 - 游戏大厅");
+    }
+
+    private void updateReplayNavState() {
+        if (!isReplayMode) return;
+        
+        int maxSteps = countMoveActions();
+        
+        if (replayProgress != null) {
+            replayProgress.setText(replayIndex + " / " + maxSteps);
+        }
+        
+        if (btnFirst != null) btnFirst.setDisable(replayIndex == 0);
+        if (btnPrev != null) btnPrev.setDisable(replayIndex == 0);
+        if (btnNext != null) btnNext.setDisable(replayIndex >= maxSteps);
+        if (btnLast != null) btnLast.setDisable(replayIndex >= maxSteps);
+        
+        if (replayIndex > 0) {
+            updateMoveButtonSelection(replayIndex - 1);
+        }
+    }
+
+    private int countMoveActions() {
+        if (currentReplayActions == null) return 0;
+        return (int) currentReplayActions.stream()
+            .filter(a -> a instanceof HttpsClient.ActionRecord.Move)
+            .count();
+    }
+
+    private void jumpToReplayStep(int step) {
+        if (!isReplayMode || currentReplayActions == null) return;
+        
+        String fenCode = replaySession != null ? replaySession.fenCode() : null;
+        if (fenCode == null || fenCode.isEmpty()) {
+            fenCode = Board.INITIAL_CODE.toString();
+        }
+        Board tempBoard = new Board(new FENCode(fenCode));
+        
+        int moveCount = 0;
+        for (HttpsClient.ActionRecord action : currentReplayActions) {
+            if (action instanceof HttpsClient.ActionRecord.Move move) {
+                if (moveCount >= step) break;
+                
+                Location from = new Location(move.fromX(), move.fromY());
+                Location to = new Location(move.toX(), move.toY());
+                PieceOnBoard pob = tempBoard.at(from);
+                if (pob != null) {
+                    tempBoard.move(new MoveOnBoard(pob, to));
+                }
+                moveCount++;
+            }
+        }
+        
+        displayBoardSnapshot(tempBoard);
     }
 
     // ==================== 游戏结束处理 ====================
 
     private void showGameOver(String message, Side winner) {
-        // 创建游戏结束面板
-        AnchorPane gameOverPane = new AnchorPane();
-        gameOverPane.setStyle("-fx-background-color: rgba(0, 0, 0, 0.7); -fx-padding: 20;");
-        gameOverPane.setPrefSize(BOARD_WIDTH, BOARD_HEIGHT);
-
-        VBox content = new VBox(20);
-        content.setAlignment(Pos.CENTER);
-
-        Text title = new Text("游戏结束");
-        title.setFont(Font.font("Microsoft YaHei", 32));
-        title.setStyle("-fx-fill: white; -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.5), 4, 0, 0, 1);");
-
-        Text result = new Text(message);
-        result.setFont(Font.font("Microsoft YaHei", 24));
-        result.setStyle("-fx-fill: #FFD700; -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.5), 4, 0, 0, 1);");
-
-        Button returnButton = new Button("返回大厅");
-        returnButton.setStyle("-fx-font-size: 16; -fx-background-color: #4CAF50; -fx-text-fill: white;");
-        returnButton.setOnAction(e -> handleGameEnd());
-
-        content.getChildren().addAll(title, result, returnButton);
-        AnchorPane.setTopAnchor(content, 200.0);
-        AnchorPane.setLeftAnchor(content, 150.0);
-
-        gameOverPane.getChildren().add(content);
-        boardPane.getChildren().add(gameOverPane);
+        Platform.runLater(() -> {
+            String winnerText = winner == Side.RED ? "红方获胜" : "黑方获胜";
+            ModernDialog.showInfoLarge(Main.getPrimaryStage(), "游戏结束", 
+                message + "\n\n" + winnerText);
+            disableAllButtons();
+        });
     }
 
     private void handleGameEnd() {
-        Stage stage = (Stage) boardPane.getScene().getWindow();
-        stage.close();
-        // 返回大厅逻辑
+        disableAllButtons();
+        Main.switchScene("/ui/resources/GameLobby.fxml", "中国象棋 - 游戏大厅");
     }
 
     private void disableAllButtons() {
-        undoButton.setDisable(true);
-        drawButton.setDisable(true);
-        resignButton.setDisable(true);
+        if (undoButton != null) undoButton.setDisable(true);
+        if (drawButton != null) drawButton.setDisable(true);
+        if (resignButton != null) resignButton.setDisable(true);
     }
 
     // ==================== 网络层接口 ====================
-
-   //网络客户端接口
 
     public interface GameClient {
         void sendMoveRequest(MoveOnBoard move);
         void sendUndoRequest();
         void sendDrawRequest();
         void sendResignRequest();
-
         void addStateListener(Consumer<Session> listener);
     }
 
-   // 本地模式客户端（单机）
-
     private class LocalGameClient implements GameClient {
+        private final List<Consumer<Session>> listeners = new ArrayList<>();
+
         @Override
         public void sendMoveRequest(MoveOnBoard move) {
-            Platform.runLater(() -> {
-                try {
-                    MoveOnBoardNotated result = session.move(move);
-                    handleMoveResult(result);
-                } catch (Exception ex) {
-                    showError("移动失败: " + ex.getMessage());
-                }
-            });
+            MoveOnBoardNotated result = session.move(move);
+            if (result != null) {
+                handleMoveResult(result);
+                notifyListeners();
+            }
         }
 
         @Override
@@ -574,14 +1018,13 @@ public class ChessboardController implements Initializable {
             if (success) {
                 refreshBoardFromModel();
                 refreshHistoryFromModel();
-            } else {
-                showWarning("无法悔棋");
+                notifyListeners();
             }
         }
 
         @Override
         public void sendDrawRequest() {
-            showInfo("和棋请求已发送");
+            showInfo("本地模式不支持和棋请求");
         }
 
         @Override
@@ -590,119 +1033,135 @@ public class ChessboardController implements Initializable {
                 session.resign(localPlayerID);
             }
             showGameOver("你已认输", session.getCurrentSide().opposite());
-            disableAllButtons();
         }
 
         @Override
         public void addStateListener(Consumer<Session> listener) {
-            // 本地模式不需要
+            listeners.add(listener);
+        }
+
+        private void notifyListeners() {
+            for (Consumer<Session> listener : listeners) {
+                listener.accept(session);
+            }
         }
     }
-// 网络客户端（联机）
 
     private class NetworkGameClient implements GameClient {
-        private final List<Consumer<Session>> stateListeners = new ArrayList<>();
+        private final List<Consumer<Session>> listeners = new ArrayList<>();
 
         @Override
         public void sendMoveRequest(MoveOnBoard move) {
-            // 发送到服务器
-            // 服务器响应后触发 stateListeners
+            if (tcpClient != null) {
+                tcpClient.move(currentSessionId, 
+                    move.from.getX(), move.from.getY(), 
+                    move.to.getX(), move.to.getY());
+            }
         }
 
         @Override
         public void sendUndoRequest() {
-            // 发送到服务器
+            if (tcpClient != null) {
+                tcpClient.undo(currentSessionId);
+            }
         }
 
         @Override
         public void sendDrawRequest() {
-            // 发送到服务器
+            if (tcpClient != null) {
+                tcpClient.drawRequest(currentSessionId);
+            }
         }
 
         @Override
         public void sendResignRequest() {
-            // 发送到服务器
+            if (tcpClient != null) {
+                tcpClient.resign(currentSessionId);
+            }
         }
 
         @Override
         public void addStateListener(Consumer<Session> listener) {
-            stateListeners.add(listener);
-        }
-
-        // 服务器消息处理
-        private void handleServerUpdate(Session newState) {
-            stateListeners.forEach(listener -> listener.accept(newState));
+            listeners.add(listener);
         }
     }
 
     // ==================== 辅助方法 ====================
 
     private boolean isCurrentPlayerTurn() {
+        if (session == null || localPlayerID == null) return false;
         return session.getCurrentPlayerID().equals(localPlayerID);
     }
 
     private void showInfo(String message) {
-        Alert alert = new Alert(Alert.AlertType.INFORMATION);
-        alert.setTitle("提示");
-        alert.setHeaderText(null);
-        alert.setContentText(message);
-        alert.showAndWait();
+        Platform.runLater(() -> {
+            ModernDialog.showInfo(Main.getPrimaryStage(), "提示", message);
+        });
     }
 
     private void showWarning(String message) {
-        Alert alert = new Alert(Alert.AlertType.WARNING);
-        alert.setTitle("警告");
-        alert.setHeaderText(null);
-        alert.setContentText(message);
-        alert.showAndWait();
+        Platform.runLater(() -> {
+            ModernDialog.showInfo(Main.getPrimaryStage(), "警告", message);
+        });
     }
 
     private void showError(String message) {
-        Alert alert = new Alert(Alert.AlertType.ERROR);
-        alert.setTitle("错误");
-        alert.setHeaderText(null);
-        alert.setContentText(message);
-        alert.showAndWait();
+        Platform.runLater(() -> {
+            ModernDialog.showError(Main.getPrimaryStage(), "错误", message);
+        });
     }
 
     private void playMoveSound() {
-        // TODO: 播放移动音效
+        // 使用 ResourcesManager 获取音效（如果已加载）
+        try {
+            Media sound = ResourcesManager.getInstance().getMedia(ResID.MOVE_SOUND);
+            if (sound != null) {
+                javafx.scene.media.MediaPlayer player = new javafx.scene.media.MediaPlayer(sound);
+                player.play();
+            }
+        } catch (Exception e) {
+            // 音效未配置，静默处理
+        }
     }
 
     private void playInvalidMoveSound() {
-        // TODO: 播放非法移动音效
-    }
-
-    private void setupBoardBackground() {
-        // 修复资源路径
-        boardBackground.setImage(new Image("/ui/resources/img/board_new.png"));
-        boardBackground.setFitWidth(BOARD_WIDTH);
-        boardBackground.setFitHeight(BOARD_HEIGHT);
-        boardPane.setPrefSize(BOARD_WIDTH, BOARD_HEIGHT);
-    }
-
-    private void setupEventHandlers() {
-        undoButton.setOnAction(e -> handleUndoRequest());
-        drawButton.setOnAction(e -> handleDrawRequest());
-        resignButton.setOnAction(e -> handleResignRequest());
-    }
-
-    // 工具类
-    static class ConfirmationDialog {
-        public static void show(String title, String content, Runnable onConfirm) {
-            Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
-            alert.setTitle(title);
-            alert.setHeaderText(null);
-            alert.setContentText(content);
-
-            Optional<ButtonType> result = alert.showAndWait();
-            if (result.isPresent() && result.get() == ButtonType.OK) {
-                onConfirm.run();
+        try {
+            Media sound = ResourcesManager.getInstance().getMedia(ResID.INVALID_SOUND);
+            if (sound != null) {
+                javafx.scene.media.MediaPlayer player = new javafx.scene.media.MediaPlayer(sound);
+                player.play();
             }
+        } catch (Exception e) {
+            // 音效未配置，静默处理
         }
     }
+
+    /**
+     * 游戏结束时调用（由 ClientEventListener 调用）
+     */
+    public void onGameEnded() {
+        Platform.runLater(() -> {
+            disableAllButtons();
+            // 禁用棋子点击
+            for (ImageView view : pieceViews.values()) {
+                view.setOnMouseClicked(null);
+            }
+        });
+    }
+
+    /**
+     * 初始化本地演示模式（用于测试）
+     */
+    private void initLocalDemoMode() {
+        // 创建本地 Session，使用初始棋盘布局
+        this.session = new Session(null, null, Board.INITIAL_CODE, false, 0);
+        this.isNetworkMode = false;
+        this.gameClient = new LocalGameClient();
+        
+        // 刷新棋盘显示
+        refreshBoardFromModel();
+        refreshHistoryFromModel();
+        
+        System.out.println("✅ 本地演示模式已启动");
+    }
 }
-
-
-/*登录，注册（弹窗）  ，游客登陆，音乐，展示对局列表，时间对象，返回session，输入用户名邀请加入，可以选择时间（直接判），提和，悔棋，认输，历史记录，（状态栏）两边用户名字，
-已经吃掉的子，计时器，结算界面*/

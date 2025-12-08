@@ -130,3 +130,149 @@
 .scroll-bar .thumb:hover {
     -fx-background-color: #7986cb;
 }
+
+/* ========== 回放模式导航 ========== */
+.replay-nav {
+    -fx-padding: 10 0;
+    -fx-border-color: #e0e6ed;
+    -fx-border-width: 0 0 1 0;
+}
+
+.nav-button {
+    -fx-min-width: 40;
+    -fx-min-height: 40;
+    -fx-font-size: 16px;
+    -fx-background-color: #ecf0f1;
+    -fx-background-radius: 20;
+    -fx-cursor: hand;
+    -fx-transition: all 0.2s ease;
+}
+
+.nav-button:hover {
+    -fx-background-color: #3f51b5;
+    -fx-text-fill: white;
+}
+
+.nav-button:disabled {
+    -fx-opacity: 0.4;
+    -fx-cursor: default;
+}
+
+.replay-progress {
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #2c3e50;
+    -fx-min-width: 60;
+    -fx-alignment: center;
+}
+
+/* ========== 返回按钮 ========== */
+.back-button {
+    -fx-pref-width: 240;
+    -fx-pref-height: 40;
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+    -fx-background-color: #6c757d;
+    -fx-text-fill: white;
+    -fx-background-radius: 20;
+    -fx-cursor: hand;
+    -fx-transition: all 0.2s ease;
+}
+
+.back-button:hover {
+    -fx-background-color: #5a6268;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.2), 8, 0, 0, 3);
+}
+
+/* ========== 回放模式标题样式 ========== */
+.history-title.replay-mode {
+    -fx-text-fill: #6c757d;
+}
+
+/* ========== 禁用状态的工具按钮 ========== */
+.tool-button:disabled {
+    -fx-opacity: 0.4;
+    -fx-background-color: #9e9e9e;
+    -fx-cursor: default;
+}
+
+/* ========== 历史表头 ========== */
+.history-header {
+    -fx-background-color: #e3e8f0;
+    -fx-background-radius: 8;
+    -fx-padding: 8 5;
+    -fx-spacing: 5;
+}
+
+.header-cell {
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #6c757d;
+    -fx-alignment: center;
+}
+
+/* ========== 历史记录滚动区 ========== */
+.history-scroll {
+    -fx-background-color: transparent;
+}
+.history-scroll > .viewport {
+    -fx-background-color: transparent;
+}
+
+.history-rows {
+    -fx-padding: 5 0;
+}
+
+/* ========== 回合行 ========== */
+.history-row {
+    -fx-spacing: 5;
+    -fx-alignment: center-left;
+}
+
+.round-number {
+    -fx-min-width: 40;
+    -fx-font-size: 12px;
+    -fx-text-fill: #6c757d;
+    -fx-alignment: center;
+}
+
+/* ========== 走棋按钮（单步） ========== */
+.move-button {
+    -fx-min-width: 85;
+    -fx-max-width: 85;
+    -fx-pref-height: 32;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-background-color: white;
+    -fx-background-radius: 6;
+    -fx-border-color: #e0e6ed;
+    -fx-border-width: 1;
+    -fx-border-radius: 6;
+    -fx-cursor: hand;
+}
+
+.move-button:hover {
+    -fx-background-color: #f0f4ff;
+    -fx-border-color: #3f51b5;
+}
+
+.move-button.selected {
+    -fx-background-color: #e3f2fd;
+    -fx-border-color: #2196f3;
+    -fx-border-width: 2;
+}
+
+.move-button.red {
+    -fx-text-fill: #c62828;
+}
+
+.move-button.black {
+    -fx-text-fill: #1565c0;
+}
+
+/* 空占位（黑方还未走时） */
+.move-placeholder {
+    -fx-min-width: 85;
+    -fx-max-width: 85;
+    -fx-pref-height: 32;
+}

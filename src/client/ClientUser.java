@@ -12,6 +12,13 @@ public record ClientUser(
     String token
 ) {
     /**
+     * 获取用户 ID（别名方法，兼容 id() 调用）
+     */
+    public UUID id() {
+        return userID;
+    }
+    
+    /**
      * 检查是否有有效的 token
      */
     public boolean hasToken() {

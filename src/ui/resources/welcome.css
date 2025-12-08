@@ -1,17 +1,22 @@
 /* 整个欢迎面板的背景 */
 .welcome-pane {
+    /* 暂时使用渐变背景，等有图片后再替换 */
+    -fx-background-color: linear-gradient(to bottom, #2c3e50, #1a252f);
+    
+    /* 有背景图片后取消注释：
     -fx-background-image: url("background.jpg");
     -fx-background-repeat: no-repeat;
     -fx-background-size: cover;
     -fx-background-position: center;
+    */
 }
 
-/* 按钮通用样式 —— 树躯干色立体设计 */
+/* 按钮通用样式 - 树躯干色立体设计 */
 .welcome-button {
     -fx-font-size: 28px;
     -fx-font-weight: bold;
     -fx-text-fill: white;
-    -fx-background-color: linear-gradient(to bottom, #9A896F, #807153); /* 树躯干色渐变 [[1]] */
+    -fx-background-color: linear-gradient(to bottom, #9A896F, #807153);
     -fx-border-color: #6A5D45 #5D513C #5D513C #6A5D45;
     -fx-border-width: 2px;
     -fx-min-width: 220px;
@@ -28,20 +33,14 @@
 
 /* 悬停效果 - 更亮一些 */
 .welcome-button:hover {
-    -fx-background-color: linear-gradient(to bottom, #A89B81, #8C7D61); /* 亮一点的树躯干色 */
+    -fx-background-color: linear-gradient(to bottom, #A89B81, #8C7D61);
     -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.5), 15, 0.7, 0, 8);
-    -fx-translate-y: -3px; /* 微微上浮效果 */
+    -fx-translate-y: -3px;
 }
 
 /* 按下效果 - 沉下去的感觉 */
 .welcome-button:pressed {
-    -fx-background-color: linear-gradient(to bottom, #725F4B, #5D4E3A); /* 更深的树躯干色 [[5]] */
+    -fx-background-color: linear-gradient(to bottom, #725F4B, #5D4E3A);
     -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.3), 6, 0.3, 0, 3);
-    -fx-translate-y: 2px; /* 按下去 */
-}
-
-/* 顶部高光效果 - 增加立体感 */
-.welcome-button {
-    -fx-background-insets: 0, 1, 2;
-    -fx-background-image: linear-gradient(to bottom, rgba(255,255,255,0.2), rgba(255,255,255,0) 50%);
+    -fx-translate-y: 2px;
 }

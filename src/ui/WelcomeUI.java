@@ -1,10 +1,8 @@
 package ui;
 
 import javafx.application.Application;
-import javafx.fxml.FXMLLoader;
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
-import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Region;
@@ -12,6 +10,10 @@ import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 import java.net.URL;
 
+/**
+ * 欢迎界面
+ * 纯 Java 代码构建（不使用 FXML）
+ */
 public class WelcomeUI extends Application {
 
     private Stage primaryStage;
@@ -26,17 +28,35 @@ public class WelcomeUI extends Application {
         btnRegister.getStyleClass().add("welcome-button");
         btnLogin.getStyleClass().add("welcome-button");
 
-        btnRegister.setOnAction(e -> openNewWindow("/ui/resources/register.fxml", "用户注册"));
-        btnLogin.setOnAction(e -> openNewWindow("/ui/resources/login.fxml", "用户登录"));
+        // 使用 Main.switchScene 统一导航
+        btnRegister.setOnAction(e -> Main.switchScene("/ui/resources/register.fxml", "用户注册"));
+        btnLogin.setOnAction(e -> Main.switchScene("/ui/resources/login.fxml", "用户登录"));
 
         HBox buttonBox = new HBox(200);
         buttonBox.setAlignment(Pos.CENTER);
         buttonBox.getChildren().addAll(btnLogin, btnRegister);
 
-        Region spacer = new Region();
-        spacer.setPrefHeight(350);
+        // ========== 测试按钮（临时） ==========
+        Button btnTestLobby = new Button("测试大厅");
+        Button btnTestBoard = new Button("测试棋盘");
+        
+        btnTestLobby.setStyle("-fx-font-size: 14px; -fx-padding: 10 20;");
+        btnTestBoard.setStyle("-fx-font-size: 14px; -fx-padding: 10 20;");
+        
+        btnTestLobby.setOnAction(e -> Main.switchScene("/ui/resources/GameLobby.fxml", "游戏大厅"));
+        btnTestBoard.setOnAction(e -> Main.switchScene("/ui/resources/Chessboard.fxml", "棋盘测试"));
+        
+        HBox testBox = new HBox(20, btnTestLobby, btnTestBoard);
+        testBox.setAlignment(Pos.CENTER);
+        // ========== 测试按钮结束 ==========
 
-        VBox root = new VBox(spacer, buttonBox);
+        Region spacer = new Region();
+        spacer.setPrefHeight(300);
+        
+        Region spacer2 = new Region();
+        spacer2.setPrefHeight(50);
+
+        VBox root = new VBox(spacer, buttonBox, spacer2, testBox);
         root.getStyleClass().add("welcome-pane");
 
         URL css = getClass().getResource("/ui/resources/welcome.css");
@@ -45,50 +65,9 @@ public class WelcomeUI extends Application {
         }
 
         Scene scene = new Scene(root, 800, 600);
-        primaryStage.setTitle("欢迎界面");
+        primaryStage.setTitle("中国象棋 - 欢迎");
         primaryStage.setScene(scene);
         primaryStage.show();
-    }
-
-    /**
-     * 打开新窗口，并关闭欢迎界面
-     */
-    private void openNewWindow(String fxmlPath, String title) {
-        try {
-            // 1. 加载 FXML
-            FXMLLoader loader = new FXMLLoader(getClass().getResource(fxmlPath));
-            VBox root = loader.load();
-
-            // 2. 创建 Scene（必须先创建 Scene！）
-            Scene scene = new Scene(root, 500, 550);
-
-            // 3. 加载对应的 CSS
-            String cssFile = fxmlPath.contains("login") ? "login.css" : "register.css";
-            URL css = getClass().getResource("/ui/resources/" + cssFile);
-            if (css != null) {
-                scene.getStylesheets().add(css.toExternalForm());
-            } else {
-                System.err.println("⚠️ CSS 文件未找到: " + cssFile);
-            }
-
-            // 4. 显示新窗口
-            Stage stage = new Stage();
-            stage.setScene(scene);
-            stage.setTitle(title);
-            stage.show();
-
-            // 5. 关闭欢迎界面
-            primaryStage.close();
-
-        } catch (Exception ex) {
-            ex.printStackTrace();
-            // 弹窗提示更友好
-            Alert alert = new Alert(Alert.AlertType.ERROR);
-            alert.setTitle("错误");
-            alert.setHeaderText("无法打开窗口");
-            alert.setContentText("路径: " + fxmlPath + "\n错误: " + ex.getMessage());
-            alert.showAndWait();
-        }
     }
 
     public static void main(String[] args) {
