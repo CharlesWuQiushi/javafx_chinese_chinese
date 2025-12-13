@@ -12,9 +12,10 @@ import javafx.scene.control.*;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import ui.components.GamePaneController;
-import ui.components.LobbySessionCardModel;
 import ui.components.NewGameDialogController;
+import ui.components.SessionCardAction;
 import ui.components.SessionCardController;
+import ui.components.SessionCardModel;
 import ui.LobbyStateManager.LobbyState;
 import ui.LobbyStateManager.ChangeReason;
 
@@ -226,29 +227,17 @@ public class GameLobbyController implements Initializable, LobbyStateManager.Sta
         if (sessionCardList == null) return;
         sessionCardList.getChildren().clear();
 
-        List<LobbySessionCardModel> models = new ArrayList<>();
+        List<SessionCardModel> models = new ArrayList<>();
         for (HttpsClient.SessionSummary s : sessions) {
-            String title = "对手: " + opponentOf(s);
             String sessionId = readString(s, "sessionId");
-            String subtitle = "Session " + sessionId;
-            String metaLeft = readStringOrEmpty(s, "status");
-            String metaRight = readStringOrEmpty(s, "createdAt");
-            models.add(new LobbySessionCardModel(
-                LobbySessionCardModel.Kind.HISTORY,
-                sessionId,
-                title,
-                subtitle,
-                metaLeft,
-                metaRight,
-                readString(s, "fenCode"),
-                false,
-                0,
-                0,
-                "历史"
-            ));
+            String opponent = opponentOf(s);
+            String status = readStringOrEmpty(s, "status");
+            String createdAt = readStringOrEmpty(s, "createdAt");
+            String fenCode = readString(s, "fenCode");
+            models.add(SessionCardModel.fromHistory(sessionId, opponent, status, createdAt, fenCode));
         }
 
-        for (LobbySessionCardModel m : models) {
+        for (SessionCardModel m : models) {
             sessionCardList.getChildren().add(createSessionCardNode(m));
         }
 
@@ -380,62 +369,24 @@ public class GameLobbyController implements Initializable, LobbyStateManager.Sta
         sessionCardList.getChildren().clear();
 
         LobbyState state = stateManager.getState();
-        List<LobbySessionCardModel> models = new ArrayList<>();
+        List<SessionCardModel> models = new ArrayList<>();
 
         // 进行中的对局
         if (state.hasOngoing()) {
-            var s = state.ongoingSession();
-            models.add(new LobbySessionCardModel(
-                LobbySessionCardModel.Kind.ONGOING,
-                s.sessionId(),
-                "进行中",
-                "Session " + s.sessionId(),
-                s.isTimed() ? ("计时 " + s.durationPerSide() + "s") : "不计时",
-                "轮到: " + s.currentSide(),
-                s.fenCode(),
-                s.isTimed(),
-                s.durationPerSide(),
-                s.durationPerMove(),
-                "进行中"
-            ));
+            models.add(SessionCardModel.fromOngoing(state.ongoingSession()));
         }
 
         // 待开始的对局
         if (state.hasPending()) {
-            var p = state.pendingSession();
-            models.add(new LobbySessionCardModel(
-                LobbySessionCardModel.Kind.PENDING_CREATED,
-                p.sessionId(),
-                "待开始",
-                "创建者: " + p.creatorUsername(),
-                p.isTimed() ? ("计时 " + p.durationPerSide() + "s") : "不计时",
-                p.isTargetJoined() ? ("对手: " + p.targetUsername()) : "未加入",
-                p.fenCode(),
-                p.isTimed(),
-                p.durationPerSide(),
-                p.durationPerMove(),
-                "等待"
-            ));
+            models.add(SessionCardModel.fromPending(state.pendingSession()));
         }
 
         // 收到的邀请
         for (var inv : state.invitations()) {
-            models.add(new LobbySessionCardModel(
-                LobbySessionCardModel.Kind.INVITATION,
-                inv.sessionId(),
-                "收到邀请",
-                inv.creatorUsername() + " 邀请你对弈",
-                inv.isTimed() ? ("计时 " + inv.durationPerSide() + "s") : "不计时",
-                inv.creatorSide(),
-                inv.fenCode(),
-                inv.isTimed(),
-                inv.durationPerSide(),
-                inv.durationPerMove(),
-                "待处理"
-            ));
+            models.add(SessionCardModel.fromInvitation(inv));
         }
 
-        for (LobbySessionCardModel m : models) {
+        for (SessionCardModel m : models) {
             sessionCardList.getChildren().add(createSessionCardNode(m));
         }
 
@@ -446,7 +397,7 @@ public class GameLobbyController implements Initializable, LobbyStateManager.Sta
         }
     }
 
-    private Parent createSessionCardNode(LobbySessionCardModel model) {
+    private Parent createSessionCardNode(SessionCardModel model) {
         try {
             FXMLLoader loader = new FXMLLoader(getClass().getResource("/ui/resources/components/SessionCard.fxml"));
             Parent node = loader.load();
@@ -454,7 +405,7 @@ public class GameLobbyController implements Initializable, LobbyStateManager.Sta
 
             ctrl.setModel(model);
             ctrl.setOnSelected(this::previewModel);
-            ctrl.setOnPrimaryAction(this::primaryActionForModel);
+            ctrl.setOnAction(this::handleSessionCardAction);
 
             return node;
         } catch (Exception e) {
@@ -462,21 +413,21 @@ public class GameLobbyController implements Initializable, LobbyStateManager.Sta
         }
     }
 
-    private void previewModel(LobbySessionCardModel model) {
+    private void previewModel(SessionCardModel model) {
         if (gamePaneController == null || model == null) return;
         gamePaneController.setSessionId(model.sessionId());
         if (model.previewFen() != null) gamePaneController.setFen(model.previewFen());
 
-        String primary = switch (model.kind()) {
+        String primary = switch (model.phase()) {
             case HISTORY -> "进入回放";
             case ONGOING -> "继续对局";
-            case PENDING_CREATED -> "等待加入";
+            case PENDING_WAITING, PENDING_JOINED -> "等待开始";
             case INVITATION -> "查看邀请";
         };
         gamePaneController.setPrimaryButtonText(primary);
 
         gamePaneController.setOnPrimaryAction(() -> {
-            if (model.kind() == LobbySessionCardModel.Kind.HISTORY) {
+            if (model.phase() == SessionCardModel.Phase.HISTORY) {
                 ModernDialog.showInfo(Main.getPrimaryStage(), "提示", "回放加载（待实现）：请先使用旧回放入口");
             } else {
                 Main.switchTo(Main.AppScene.CHESSBOARD);
@@ -484,26 +435,49 @@ public class GameLobbyController implements Initializable, LobbyStateManager.Sta
         });
     }
 
-    private void primaryActionForModel(LobbySessionCardModel model) {
+    /**
+     * 处理 SessionCard 动作回调
+     */
+    private void handleSessionCardAction(SessionCardModel model, SessionCardAction action) {
         TcpClient tcpClient = Main.getTcpClient();
         if (tcpClient == null) {
             ModernDialog.showError(Main.getPrimaryStage(), "未连接", "请先登录并连接服务器");
             return;
         }
 
-        switch (model.kind()) {
-            case INVITATION -> tcpClient.joinPending(model.sessionId());
-            case PENDING_CREATED -> {
+        switch (action) {
+            case SessionCardAction.Join join -> {
+                tcpClient.joinPending(join.sessionId());
+            }
+            case SessionCardAction.Decline decline -> {
+                // 目前 TCP 协议没有拒绝邀请的命令，可以忽略邀请
+                ModernDialog.showInfo(Main.getPrimaryStage(), "提示", "已忽略该邀请");
+                stateManager.onInvitationRemoved(decline.sessionId());
+            }
+            case SessionCardAction.Invite invite -> {
                 String target = inviteUsernameField != null ? inviteUsernameField.getText().trim() : "";
                 if (target == null || target.isBlank()) {
                     ModernDialog.showInfo(Main.getPrimaryStage(), "提示", "请输入要邀请的用户名（右侧输入框）");
                     return;
                 }
-                tcpClient.invite(model.sessionId(), target);
-                // ModernDialog.showInfo(Main.getPrimaryStage(), "已发送", "已邀请 " + target);
+                tcpClient.invite(invite.sessionId(), target);
             }
-            case ONGOING -> Main.switchTo(Main.AppScene.CHESSBOARD);
-            case HISTORY -> ModernDialog.showInfo(Main.getPrimaryStage(), "提示", "回放（待实现）");
+            case SessionCardAction.Abandon abandon -> {
+                tcpClient.abandonPending(abandon.sessionId());
+            }
+            case SessionCardAction.Ready ready -> {
+                // currentlyReady 表示当前状态，点击后切换到相反状态
+                tcpClient.setReady(ready.sessionId(), !ready.currentlyReady());
+            }
+            case SessionCardAction.Continue cont -> {
+                Main.switchTo(Main.AppScene.CHESSBOARD);
+            }
+            case SessionCardAction.Replay replay -> {
+                ModernDialog.showInfo(Main.getPrimaryStage(), "提示", "回放（待实现）");
+            }
+            case SessionCardAction.ViewDetails details -> {
+                ModernDialog.showInfo(Main.getPrimaryStage(), "对局详情", "Session ID: " + details.sessionId());
+            }
         }
     }
 
