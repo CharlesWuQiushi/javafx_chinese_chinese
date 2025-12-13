@@ -18,6 +18,8 @@ import java.net.URL;
  */
 public class Main extends Application {
 
+    private static final String GLOBAL_THEME_CSS = "/ui/resources/atlanta-nord-light.css";
+
     // ==================== 场景定义 ====================
 
     /**
@@ -87,11 +89,17 @@ public class Main extends Application {
 
             Scene fxScene = new Scene(root, 1000, 650);
 
-            // 加载 CSS
+            // 1) 加载全局主题（Atlanta Nord Light）
+            URL globalCss = Main.class.getResource(GLOBAL_THEME_CSS);
+            if (globalCss != null) {
+                fxScene.getStylesheets().add(globalCss.toExternalForm());
+            }
+
+            // 2) 加载页面补充样式（只做少量布局/类名补充）
             if (scene.cssPath != null) {
-                URL css = Main.class.getResource(scene.cssPath);
-                if (css != null) {
-                    fxScene.getStylesheets().add(css.toExternalForm());
+                URL pageCss = Main.class.getResource(scene.cssPath);
+                if (pageCss != null) {
+                    fxScene.getStylesheets().add(pageCss.toExternalForm());
                 }
             }
 

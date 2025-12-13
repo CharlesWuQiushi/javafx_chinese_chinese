@@ -150,7 +150,7 @@ public class FENCode {
             if (count[Character.isUpperCase (c) ? c - 'A' + 26 : c - 'a'] > cps)
                 return false;
         }
-        if (args.length != 5) return false;
+        if (args.length != 6) return false;
         if (args[1].length() != 1 || !("wbr".contains (args[1])))
             return false;
         return true;

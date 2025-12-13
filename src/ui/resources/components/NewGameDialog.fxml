@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<VBox xmlns="http://javafx.com/javafx/25"
+      xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="ui.components.NewGameDialogController"
+      spacing="12">
+
+    <fx:define>
+        <ToggleGroup fx:id="sideGroup" />
+    </fx:define>
+
+    <padding>
+        <Insets top="14" right="14" bottom="14" left="14"/>
+    </padding>
+
+    <Label text="新对局" styleClass="title-3"/>
+
+    <HBox spacing="14" alignment="CENTER_LEFT">
+        <Label text="持方" styleClass="text-small,text-subtle"/>
+        <RadioButton fx:id="rbRed" text="红方(先手)" toggleGroup="$sideGroup" />
+        <RadioButton fx:id="rbBlack" text="黑方(后手)" toggleGroup="$sideGroup" />
+    </HBox>
+
+    <Separator/>
+
+    <Label text="初始局面 (FEN)" styleClass="text-small,text-subtle"/>
+    <Label fx:id="fenStatusLabel" text="" styleClass="text-small,text-muted"/>
+    <TextArea fx:id="fenTextArea" prefRowCount="4" wrapText="true" promptText="留空=默认开局；可粘贴 FEN 代码" />
+
+    <Separator/>
+
+    <HBox spacing="10" alignment="CENTER_LEFT">
+        <CheckBox fx:id="timedCheck" text="启用计时" />
+        <Region HBox.hgrow="ALWAYS"/>
+    </HBox>
+
+    <GridPane hgap="10" vgap="10">
+        <columnConstraints>
+            <ColumnConstraints percentWidth="45" />
+            <ColumnConstraints percentWidth="55" />
+        </columnConstraints>
+
+        <Label text="每方用时(秒)" styleClass="text-small,text-subtle" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
+        <Spinner fx:id="durationPerSideSpinner" GridPane.rowIndex="0" GridPane.columnIndex="1" />
+
+        <Label text="每步用时(秒)" styleClass="text-small,text-subtle" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
+        <Spinner fx:id="durationPerMoveSpinner" GridPane.rowIndex="1" GridPane.columnIndex="1" />
+    </GridPane>
+
+</VBox>

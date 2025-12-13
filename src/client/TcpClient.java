@@ -4,6 +4,9 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import javax.net.ssl.*;
+
+import org.bouncycastle.cert.ocsp.Req;
+
 import java.io.*;
 import java.security.SecureRandom;
 import java.security.cert.X509Certificate;
@@ -52,7 +55,7 @@ public class TcpClient implements AutoCloseable {
     public record Authenticated(ReconnectState state) implements ServerEvent.ConnectionEvent {}
     public record Kicked(String reason) implements ServerEvent.ConnectionEvent {}
     public record Disconnected(String reason) implements ServerEvent.ConnectionEvent {}
-    public record Error(String code, String message) implements ServerEvent.ConnectionEvent {}
+    public record RequestError(String code, String message) implements ServerEvent.ConnectionEvent {}
     public record Pong() implements ServerEvent.ConnectionEvent {}
 
     // --- Phase 1: 对局准备事件 ---
@@ -181,7 +184,7 @@ public class TcpClient implements AutoCloseable {
 
     public void connect(String token) {
         if (connected.get()) {
-            emit(new Error("ALREADY_CONNECTED", "Already connected to server"));
+            emit(new RequestError("ALREADY_CONNECTED", "Already connected to server"));
             return;
         }
         this.token = token;
@@ -199,7 +202,7 @@ public class TcpClient implements AutoCloseable {
 
                 send(mapper.createObjectNode().put("command", "PING"));
             } catch (Exception e) {
-                emit(new Error("CONNECTION_FAILED", "Failed to connect: " + e.getMessage()));
+                emit(new RequestError("CONNECTION_FAILED", "Failed to connect: " + e.getMessage()));
             }
         });
     }
@@ -350,7 +353,7 @@ public class TcpClient implements AutoCloseable {
 
     private void send(ObjectNode cmd) {
         if (!connected.get()) {
-            emit(new Error("NOT_CONNECTED", "Not connected to server"));
+            emit(new RequestError("NOT_CONNECTED", "Not connected to server"));
             return;
         }
         cmd.put("token", token);
@@ -362,7 +365,7 @@ public class TcpClient implements AutoCloseable {
                     writer.flush();
                 }
             } catch (Exception e) {
-                emit(new Error("SEND_FAILED", "Failed to send: " + e.getMessage()));
+                emit(new RequestError("SEND_FAILED", "Failed to send: " + e.getMessage()));
             }
         });
     }
@@ -375,7 +378,7 @@ public class TcpClient implements AutoCloseable {
                 try {
                     handleMessage(mapper.readTree(line));
                 } catch (Exception e) {
-                    emit(new Error("PARSE_ERROR", "Failed to parse: " + e.getMessage()));
+                    emit(new RequestError("PARSE_ERROR", "Failed to parse: " + e.getMessage()));
                 }
             }
         } catch (Exception e) {
@@ -396,7 +399,7 @@ public class TcpClient implements AutoCloseable {
             case "CONNECTED" -> new Connected(getString(json, "message"));
             case "PONG", "HEARTBEAT" -> new Pong();
             case "PING" -> { ping(); yield new Pong(); }
-            case "ERROR" -> new Error(getString(json, "code"), getString(json, "message"));
+            case "ERROR" -> new RequestError(getString(json, "code"), getString(json, "message"));
             
             // 重连状态
             case "RECONNECT_STATE" -> {
@@ -613,7 +616,7 @@ public class TcpClient implements AutoCloseable {
                     System.out.println("  -> Has ongoing: " + auth.state().hasOngoingSession());
                     System.out.println("  -> Invitations: " + auth.state().invitations().size());
                 }
-                case Error err -> System.err.println("  -> Error: " + err.code() + ": " + err.message());
+                case RequestError err -> System.err.println("  -> Error: " + err.code() + ": " + err.message());
                 case GameStart start -> System.out.println("  -> Game started: " + start.session().sessionId());
                 default -> {}
             }

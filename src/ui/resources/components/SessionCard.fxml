@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<HBox xmlns="http://javafx.com/javafx/25"
+      xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="ui.components.SessionCardController"
+      fx:id="root"
+      spacing="12"
+      alignment="CENTER_LEFT"
+      styleClass="session-card">
+
+    <padding>
+        <Insets top="10" right="12" bottom="10" left="12"/>
+    </padding>
+
+    <VBox spacing="4" HBox.hgrow="ALWAYS">
+        <Label fx:id="titleLabel" text="Title" styleClass="text-bold"/>
+        <Label fx:id="subtitleLabel" text="Subtitle" styleClass="text-small,text-muted" wrapText="true"/>
+        <HBox spacing="10">
+            <Label fx:id="metaLeftLabel" text="meta left" styleClass="text-small,text-subtle"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Label fx:id="metaRightLabel" text="meta right" styleClass="text-small,text-subtle"/>
+        </HBox>
+    </VBox>
+
+    <VBox spacing="6" alignment="CENTER_RIGHT">
+        <Label fx:id="statusLabel" text="" styleClass="text-small,text-muted"/>
+        <Button fx:id="primaryActionButton" text="Action" onAction="#onPrimaryAction"/>
+    </VBox>
+
+</HBox>

@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.image.*?>
+<?import javafx.scene.layout.*?>
+<?import ui.components.AspectRatioPane?>
+
+<BorderPane xmlns="http://javafx.com/javafx/25"
+            xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="ui.components.GamePaneController"
+            fx:id="root"
+            styleClass="game-pane">
+
+    <!-- 中央：棋盘预览 + 操作条 -->
+    <center>
+        <VBox spacing="8">
+            <!-- 预览区：硬性 9:10（宽:高）比例；内部提供 boardCanvas 叠加背景图与棋子层 -->
+            <AspectRatioPane fx:id="boardPreviewPane" VBox.vgrow="ALWAYS">
+                <StackPane fx:id="boardCanvas">
+                    <ImageView fx:id="boardBackground"/>
+                </StackPane>
+            </AspectRatioPane>
+
+            <ToolBar fx:id="actionBar">
+                <Button fx:id="btnStartOrContinue" text="进入棋局"/>
+                <Separator orientation="VERTICAL"/>
+                <Button fx:id="btnUndo" text="悔棋"/>
+                <Button fx:id="btnDraw" text="求和"/>
+                <Button fx:id="btnResign" text="认输"/>
+            </ToolBar>
+        </VBox>
+    </center>
+
+    <!-- 右侧：走步历史/计时（暂为占位，先保证布局契约） -->
+    <right>
+        <VBox spacing="10" prefWidth="280">
+            <padding>
+                <Insets top="10" right="10" bottom="10" left="10"/>
+            </padding>
+
+            <HBox spacing="10" alignment="CENTER_LEFT">
+                <Label text="模式" styleClass="text-small,text-subtle"/>
+                <Label fx:id="modeLabel" text="预览" styleClass="text-bold"/>
+            </HBox>
+
+            <Label fx:id="sessionLabel" text="" styleClass="text-small,text-muted" wrapText="true"/>
+
+            <Separator/>
+
+            <Label text="局面 (FEN)" styleClass="text-small,text-subtle"/>
+            <Label fx:id="fenStatusLabel" text="" styleClass="text-small,text-muted"/>
+            <TextArea fx:id="fenTextArea" prefRowCount="4" wrapText="true"/>
+
+            <Separator/>
+
+            <Label text="走步历史" styleClass="text-small,text-subtle"/>
+            <ListView fx:id="historyList" VBox.vgrow="ALWAYS"/>
+
+            <Label text="计时器" styleClass="text-small,text-subtle"/>
+            <HBox spacing="8">
+                <Label text="红" styleClass="text-small"/>
+                <Label fx:id="redClock" text="--:--" styleClass="text-bold"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Label text="黑" styleClass="text-small"/>
+                <Label fx:id="blackClock" text="--:--" styleClass="text-bold"/>
+            </HBox>
+        </VBox>
+    </right>
+
+</BorderPane>

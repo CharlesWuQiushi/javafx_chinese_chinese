@@ -9,41 +9,41 @@
 <HBox xmlns="http://javafx.com/javafx/25"
       xmlns:fx="http://javafx.com/fxml/1"
       fx:controller="ui.WelcomeController"
-      styleClass="welcome-root">
+    spacing="0">
 
     <!-- ==================== 左侧欢迎区 ==================== -->
-    <VBox fx:id="leftPanel" HBox.hgrow="ALWAYS" styleClass="left-panel" alignment="CENTER" spacing="20">
+    <VBox fx:id="leftPanel" HBox.hgrow="ALWAYS" alignment="CENTER" spacing="20">
         <padding>
             <Insets top="60" right="40" bottom="60" left="40"/>
         </padding>
         
-        <Label text="中国象棋" styleClass="app-title"/>
-        <Label text="Chinese Chess" styleClass="app-subtitle"/>
+    <Label text="中国象棋" styleClass="title-1"/>
+    <Label text="Chinese Chess" styleClass="title-4,text-muted"/>
         
         <Region VBox.vgrow="ALWAYS"/>
         
-        <Label text="传承千年的智慧博弈" styleClass="welcome-tagline"/>
-        <Label text="与好友对弈，尽享棋艺之乐" styleClass="welcome-desc"/>
+        <Label text="传承千年的智慧博弈" styleClass="text-caption"/>
+        <Label text="与好友对弈，尽享棋艺之乐" styleClass="text-muted"/>
         
         <Region prefHeight="40"/>
         
         <!-- 测试按钮（临时） -->
-        <HBox spacing="15" alignment="CENTER" styleClass="test-buttons">
+        <HBox spacing="15" alignment="CENTER">
             <Button fx:id="btnTestLobby" text="测试大厅" onAction="#onTestLobby"/>
             <Button fx:id="btnTestBoard" text="测试棋盘" onAction="#onTestBoard"/>
         </HBox>
     </VBox>
 
     <!-- ==================== 右侧表单区 ==================== -->
-    <VBox fx:id="rightPanel" prefWidth="420" styleClass="right-panel" alignment="CENTER">
+    <VBox fx:id="rightPanel" prefWidth="420" alignment="CENTER">
         <padding>
             <Insets top="30" right="40" bottom="30" left="40"/>
         </padding>
 
         <!-- 登录/注册切换标签 -->
-        <HBox alignment="CENTER" spacing="30" styleClass="tab-bar">
-            <Label fx:id="tabLogin" text="登录" styleClass="tab-label,tab-active" onMouseClicked="#onTabLogin"/>
-            <Label fx:id="tabRegister" text="注册" styleClass="tab-label" onMouseClicked="#onTabRegister"/>
+        <HBox alignment="CENTER" spacing="30">
+            <Label fx:id="tabLogin" text="登录" styleClass="text-bold, title-3" onMouseClicked="#onTabLogin"/>
+            <Label fx:id="tabRegister" text="注册" styleClass="text-bold, title-3" onMouseClicked="#onTabRegister"/>
         </HBox>
 
         <Region prefHeight="25"/>
@@ -52,52 +52,52 @@
         <StackPane fx:id="formContainer" VBox.vgrow="ALWAYS">
             
             <!-- ========== 登录表单 ========== -->
-            <VBox fx:id="loginForm" spacing="20" alignment="CENTER" styleClass="form-panel">
+            <VBox fx:id="loginForm" spacing="20" alignment="CENTER">
                 <VBox spacing="8">
-                    <Label text="用户名" styleClass="field-label"/>
-                    <TextField fx:id="loginUsernameField" promptText="请输入用户名" styleClass="input-field"/>
-                    <Label fx:id="loginUsernameError" visible="false" managed="false" styleClass="error-label"/>
+                    <Label text="用户名" styleClass="title-4"/>
+                    <TextField fx:id="loginUsernameField" promptText="请输入用户名"/>
+                    <Label fx:id="loginUsernameError" styleClass="text-subtle,error" visible="false" managed="false"/>
                 </VBox>
 
                 <VBox spacing="8">
-                    <Label text="密码" styleClass="field-label"/>
-                    <PasswordField fx:id="loginPasswordField" promptText="请输入密码" styleClass="input-field"/>
-                    <Label fx:id="loginPasswordError" visible="false" managed="false" styleClass="error-label"/>
+                    <Label text="密码" styleClass="title-4"/>
+                    <PasswordField fx:id="loginPasswordField" promptText="请输入密码"/>
+                    <Label fx:id="loginPasswordError" styleClass="text-subtle,error" visible="false" managed="false"/>
                 </VBox>
 
                 <Region prefHeight="10"/>
 
-                <Button fx:id="loginButton" text="登录" styleClass="primary-button" onAction="#onLogin"/>
+                <Button fx:id="loginButton" text="登录" styleClass="title-4" onAction="#onLogin"/>
                 
-                <Label fx:id="guestLoginLabel" text="游客登录" styleClass="guest-login" onMouseClicked="#onGuestLogin"/>
+                <Hyperlink fx:id="guestLoginLabel" text="游客登录" styleClass="title-4" onAction="#onGuestLogin"/>
             </VBox>
 
             <!-- ========== 注册表单 ========== -->
-            <VBox fx:id="registerForm" spacing="18" alignment="CENTER" styleClass="form-panel" visible="false" managed="false">
+            <VBox fx:id="registerForm" spacing="18" alignment="CENTER" visible="false" managed="false">
                 <VBox spacing="6">
-                    <Label text="用户名" styleClass="field-label"/>
-                    <TextField fx:id="regUsernameField" promptText="3-20位字母/数字/下划线" styleClass="input-field"/>
-                    <Label fx:id="regUsernameError" visible="false" managed="false" styleClass="error-label"/>
+                    <Label text="用户名" styleClass="title-4"/>
+                    <TextField fx:id="regUsernameField" promptText="3-20位字母/数字/下划线"/>
+                    <Label fx:id="regUsernameError" styleClass="text-subtle,error" visible="false" managed="false"/>
                 </VBox>
 
                 <VBox spacing="6">
-                    <Label text="密码" styleClass="field-label"/>
-                    <PasswordField fx:id="regPasswordField" promptText="至少6位，含大小写字母和数字" styleClass="input-field"/>
-                    <Label fx:id="regPasswordError" visible="false" managed="false" styleClass="error-label"/>
+                    <Label text="密码" styleClass="title-4"/>
+                    <PasswordField fx:id="regPasswordField" promptText="至少6位，含大小写字母和数字"/>
+                    <Label fx:id="regPasswordError" styleClass="text-subtle,error" visible="false" managed="false"/>
                 </VBox>
 
                 <VBox spacing="6">
-                    <Label text="确认密码" styleClass="field-label"/>
-                    <PasswordField fx:id="regConfirmField" promptText="请再次输入密码" styleClass="input-field"/>
-                    <Label fx:id="regConfirmError" visible="false" managed="false" styleClass="error-label"/>
+                    <Label text="确认密码" styleClass="title-4"/>
+                    <PasswordField fx:id="regConfirmField" promptText="请再次输入密码"/>
+                    <Label fx:id="regConfirmError" styleClass="text-subtle,error" visible="false" managed="false"/>
                 </VBox>
 
                 <Region prefHeight="8"/>
 
-                <Button fx:id="registerButton" text="注册" styleClass="primary-button" onAction="#onRegister"/>
+                <Button fx:id="registerButton" text="注册" styleClass="title-4" onAction="#onRegister"/>
             </VBox>
         </StackPane>
 
-        <ProgressIndicator fx:id="progressIndicator" visible="false" managed="false" styleClass="progress-indicator"/>
+        <ProgressIndicator fx:id="progressIndicator" visible="false" managed="false"/>
     </VBox>
 </HBox>

@@ -37,7 +37,7 @@ public class WelcomeController implements Initializable {
     @FXML private Label loginUsernameError;
     @FXML private Label loginPasswordError;
     @FXML private Button loginButton;
-    @FXML private Label guestLoginLabel;
+    @FXML private Hyperlink guestLoginLabel;
 
     // ==================== 注册表单 ====================
     @FXML private VBox registerForm;
@@ -65,11 +65,26 @@ public class WelcomeController implements Initializable {
         if (guestLoginLabel != null) {
             guestLoginLabel.setCursor(Cursor.HAND);
         }
+
+        // 初始状态：默认显示登录
+        updateTabVisualState();
     }
 
     private void setupTabStyles() {
         if (tabLogin != null) tabLogin.setCursor(Cursor.HAND);
         if (tabRegister != null) tabRegister.setCursor(Cursor.HAND);
+    }
+
+    private void updateTabVisualState() {
+        if (tabLogin == null || tabRegister == null) return;
+
+        // 不依赖额外 CSS：用 underline + disable 来表达当前 tab
+        tabLogin.setUnderline(isLoginMode);
+        tabRegister.setUnderline(!isLoginMode);
+
+        // 允许用户点击另一个 tab；当前 tab 置灰（也避免重复触发）
+        tabLogin.setDisable(isLoginMode);
+        tabRegister.setDisable(!isLoginMode);
     }
 
     // ==================== 标签切换 ====================
@@ -78,10 +93,8 @@ public class WelcomeController implements Initializable {
     private void onTabLogin() {
         if (isLoginMode) return;
         isLoginMode = true;
-        
-        // 更新标签样式
-        tabLogin.getStyleClass().add("tab-active");
-        tabRegister.getStyleClass().remove("tab-active");
+
+        updateTabVisualState();
         
         // 切换表单显示
         loginForm.setVisible(true);
@@ -97,10 +110,8 @@ public class WelcomeController implements Initializable {
     private void onTabRegister() {
         if (!isLoginMode) return;
         isLoginMode = false;
-        
-        // 更新标签样式
-        tabRegister.getStyleClass().add("tab-active");
-        tabLogin.getStyleClass().remove("tab-active");
+
+        updateTabVisualState();
         
         // 切换表单显示
         registerForm.setVisible(true);

@@ -1,243 +1,246 @@
 package ui;
 
 import client.HttpsClient;
-import client.ServerConfig;
 import client.TcpClient;
-import javafx.animation.PauseTransition;
 import javafx.application.Platform;
 import javafx.concurrent.Task;
 import javafx.fxml.FXML;
+import javafx.fxml.FXMLLoader;
 import javafx.fxml.Initializable;
-import javafx.geometry.Insets;
-import javafx.geometry.Pos;
+import javafx.scene.Parent;
 import javafx.scene.control.*;
-import javafx.scene.layout.*;
-import javafx.scene.shape.Circle;
-import javafx.util.Duration;
-import server.HttpRequestHandler;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.VBox;
+import ui.components.GamePaneController;
+import ui.components.LobbySessionCardModel;
+import ui.components.NewGameDialogController;
+import ui.components.SessionCardController;
 
 import java.net.URL;
+import java.lang.reflect.RecordComponent;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.ResourceBundle;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
+/**
+ * 全新大厅页控制器：
+ * - 左侧：GamePane（棋盘预览 + 操作条 + 右侧历史/计时占位）
+ * - 右侧：对局列表（历史/新对局）
+ */
 public class GameLobbyController implements Initializable {
 
-    @FXML private ToggleButton btnViewLobby;
-    @FXML private ToggleButton btnViewHistory;
-    @FXML private VBox viewLobby;
-    @FXML private VBox viewHistory;
-    
-    @FXML private VBox pendingSessionList;  // 未完成对局列表
-    @FXML private VBox historyList;
-    @FXML private VBox lobbyEmptyState;
-    @FXML private VBox historyEmptyState;
-    
-    @FXML private TextField lobbySearchField;
+    // ===== include 的子控制器 =====
+    @FXML private GamePaneController gamePaneController;
+
+    // ===== 右侧面板 =====
+    @FXML private MenuButton userMenu;
+
+    @FXML private ToggleButton tabHistory;
+    @FXML private ToggleButton tabNewGame;
+
+    @FXML private VBox historyTools;
+    @FXML private VBox newGameTools;
+
     @FXML private TextField historySearchUser;
-    @FXML private DatePicker historySearchDate;
+    @FXML private TextField inviteUsernameField;
+
+    @FXML private VBox sessionCardList;
+    @FXML private VBox emptyState;
+    @FXML private Label emptyStateText;
+
+    @FXML private HBox paginationBar;
     @FXML private Label paginationLabel;
 
-    private final ToggleGroup viewToggleGroup = new ToggleGroup();
-    private final ExecutorService executor = Executors.newFixedThreadPool(2);
+    private final ToggleGroup tabGroup = new ToggleGroup();
 
-    // 分页状态
+    private TcpClient.ReconnectState cachedReconnectState;
+
+    // 历史分页
     private int historyCurrentPage = 0;
     private static final int PAGE_SIZE = 20;
     private int historyTotal = 0;
 
-    // 缓存 ReconnectState（从 TCP 连接获取）
-    private TcpClient.ReconnectState cachedReconnectState;
+    // 缓存待邀请用户名：等待 SessionCreated 后发送 invite
+    private String pendingInviteTarget;
 
     @Override
     public void initialize(URL location, ResourceBundle resources) {
-        setupToggleGroup();
-        setupSearchDebounce();
-        
-        // 注册到 ClientEventListener，以便接收状态更新通知
         ClientEventListener.getInstance().setGameLobbyController(this);
-        
-        loadPendingSessions();
-        loadHistorySessions();
-        System.out.println("[UI] GameLobbyController 初始化完成。");
-    }
 
-    private void setupToggleGroup() {
-        if (btnViewLobby != null) btnViewLobby.setToggleGroup(viewToggleGroup);
-        if (btnViewHistory != null) btnViewHistory.setToggleGroup(viewToggleGroup);
-        viewToggleGroup.selectedToggleProperty().addListener((obs, oldVal, newVal) -> {
-            if (newVal == null && oldVal != null) oldVal.setSelected(true);
+        if (userMenu != null) {
+            userMenu.setText(Main.getCurrentUser() != null ? Main.getCurrentUser().username() : "未登录");
+        }
+
+        // tabs
+        if (tabHistory != null) tabHistory.setToggleGroup(tabGroup);
+        if (tabNewGame != null) tabNewGame.setToggleGroup(tabGroup);
+        if (tabHistory != null) tabHistory.setSelected(true);
+        reflectTab();
+
+        tabGroup.selectedToggleProperty().addListener((o, oldV, newV) -> {
+            reflectTab();
+            if (isHistoryTab()) loadHistorySessions();
+            else refreshNewGameListFromReconnectState();
         });
-    }
 
-    @FXML
-    private void onViewToggle() {
-        boolean isLobby = btnViewLobby != null && btnViewLobby.isSelected();
-        if (viewLobby != null) {
-            viewLobby.setVisible(isLobby);
-            viewLobby.setManaged(isLobby);
-        }
-        if (viewHistory != null) {
-            viewHistory.setVisible(!isLobby);
-            viewHistory.setManaged(!isLobby);
-        }
-        if (!isLobby) {
-            loadHistorySessions();
-        }
-    }
-
-    private void setupSearchDebounce() {
-        PauseTransition pause = new PauseTransition(Duration.millis(300));
-        pause.setOnFinished(e -> filterLists());
-        
-        if (lobbySearchField != null) {
-            lobbySearchField.textProperty().addListener((o, old, newVal) -> pause.playFromStart());
-        }
         if (historySearchUser != null) {
-            historySearchUser.textProperty().addListener((o, old, newVal) -> pause.playFromStart());
+            historySearchUser.textProperty().addListener((o, oldV, newV) -> {
+                historyCurrentPage = 0;
+                if (isHistoryTab()) loadHistorySessions();
+            });
         }
-    }
 
-    private void filterLists() {
-        if (btnViewHistory != null && btnViewHistory.isSelected()) {
-            historyCurrentPage = 0;
-            loadHistorySessions();
+        // 左侧面板：默认预览
+        if (gamePaneController != null) {
+            gamePaneController.setMode(GamePaneController.Mode.PREVIEW);
+            gamePaneController.setPrimaryButtonText("进入棋盘");
+            gamePaneController.setOnPrimaryAction(() -> Main.switchTo(Main.AppScene.CHESSBOARD));
         }
-    }
 
-    @FXML
-    private void handleHistorySearch() {
-        historyCurrentPage = 0;
+        // 初始化数据
+        cachedReconnectState = ClientEventListener.getInstance().getCachedReconnectState();
         loadHistorySessions();
     }
 
-    // ==================== 未完成对局加载 ====================
-
-    /**
-     * 加载未完成的对局（包括进行中的对局和待接受的邀请）
-     * 数据来源：TCP 连接的 ReconnectState
-     */
-    private void loadPendingSessions() {
-        // 从 ClientEventListener 获取缓存的状态
-        ClientEventListener listener = ClientEventListener.getInstance();
-        this.cachedReconnectState = listener.getCachedReconnectState();
-        displayPendingSessions();
+    private boolean isHistoryTab() {
+        return tabHistory != null && tabHistory.isSelected();
     }
 
-    /**
-     * 显示未完成的对局列表
-     */
-    private void displayPendingSessions() {
-        pendingSessionList.getChildren().clear();
-        if (cachedReconnectState == null) {
-            // 没有缓存的状态，显示空提示
-            updateEmptyState(pendingSessionList, lobbyEmptyState);
-            return;
+    @FXML
+    private void onTabChanged() {
+        // FXML 绑定保留
+        reflectTab();
+    }
+
+    private void reflectTab() {
+        boolean history = isHistoryTab();
+
+        if (historyTools != null) {
+            historyTools.setVisible(history);
+            historyTools.setManaged(history);
+        }
+        if (newGameTools != null) {
+            newGameTools.setVisible(!history);
+            newGameTools.setManaged(!history);
+        }
+        if (paginationBar != null) {
+            paginationBar.setVisible(history);
+            paginationBar.setManaged(history);
         }
 
-        // 1. 显示进行中的对局
-        if (cachedReconnectState.hasOngoingSession() && cachedReconnectState.ongoingSession() != null) {
-            TcpClient.OngoingSession ongoing = cachedReconnectState.ongoingSession();
-            HBox item = createOngoingSessionItem(ongoing);
-            pendingSessionList.getChildren().add(item);
+        // tab 视觉：无需 CSS
+        if (tabHistory != null && tabNewGame != null) {
+            tabHistory.setDisable(history);
+            tabNewGame.setDisable(!history);
         }
-        
-        // 2. 显示待处理的邀请
-        if (cachedReconnectState.pendingSessions() != null) {
-            for (TcpClient.PendingSessionInfo pending : cachedReconnectState.pendingSessions()) {
-                HBox item = createPendingSessionItem(pending);
-                pendingSessionList.getChildren().add(item);
+    }
+
+    // ===== 用户菜单 =====
+
+    @FXML
+    private void onLogout() {
+        TcpClient tcp = Main.getTcpClient();
+        if (tcp != null) {
+            try {
+                tcp.close();
+            } catch (Exception ignored) {
             }
         }
-        
-        updateEmptyState(pendingSessionList, lobbyEmptyState);
+        Main.setTcpClient(null);
+        Main.setCurrentUser(null);
+        Main.switchTo(Main.AppScene.WELCOME);
     }
 
-    /**
-     * 缓存 ReconnectState（由 ClientEventListener 调用）
-     */
-    public void updateReconnectState(TcpClient.ReconnectState state) {
-        this.cachedReconnectState = state;
-        Platform.runLater(this::displayPendingSessions);
-    }
-
-    // ==================== 历史对局加载 ====================
+    // ===== 历史对局 =====
 
     private void loadHistorySessions() {
-        String opponentFilter = historySearchUser != null ? historySearchUser.getText().trim() : "";
-        if (opponentFilter.isEmpty()) opponentFilter = null;
-        
-        final String opponent = opponentFilter;
+        String opponent = historySearchUser != null ? historySearchUser.getText().trim() : null;
+        if (opponent != null && opponent.isEmpty()) opponent = null;
+
         final int start = historyCurrentPage * PAGE_SIZE;
         final int end = start + PAGE_SIZE - 1;
-        
+        final String opponentFinal = opponent;
+
         Task<HttpsClient.SessionsResult> task = new Task<>() {
             @Override
             protected HttpsClient.SessionsResult call() {
-                HttpsClient client = Main.getHttpsClient();
-                return client.getSessions(opponent, start, end);
+                return Main.getHttpsClient().getSessions(opponentFinal, start, end);
             }
         };
 
         task.setOnSucceeded(e -> {
             HttpsClient.SessionsResult result = task.getValue();
             Platform.runLater(() -> {
-                if (result instanceof HttpsClient.SessionsResult.Success success) {
-                    historyTotal = success.total();
-                    displayHistorySessions(success.sessions());
+                if (result instanceof HttpsClient.SessionsResult.Success s) {
+                    historyTotal = readInt(s, "total");
+                    renderHistoryCards(readList(s, "sessions", HttpsClient.SessionSummary.class));
                     updatePaginationLabel();
-                } else if (result instanceof HttpsClient.SessionsResult.Failure failure) {
-                    ModernDialog.showError(Main.getPrimaryStage(), "加载失败", failure.error());
+                } else if (result instanceof HttpsClient.SessionsResult.Failure f) {
+                    ModernDialog.showError(Main.getPrimaryStage(), "加载失败", f.error());
                 }
             });
         });
+        task.setOnFailed(e -> Platform.runLater(() -> {
+            Throwable ex = task.getException();
+            ModernDialog.showError(Main.getPrimaryStage(), "加载失败", ex != null ? ex.getMessage() : "未知错误");
+        }));
 
-        task.setOnFailed(e -> {
-            Platform.runLater(() -> {
-                Throwable ex = task.getException();
-                ModernDialog.showError(Main.getPrimaryStage(), "加载失败", 
-                    ex != null ? ex.getMessage() : "未知错误");
-            });
-        });
-
-        executor.submit(task);
+        new Thread(task, "history-loader").start();
     }
 
-    private void displayHistorySessions(List<HttpsClient.SessionSummary> sessions) {
-        historyList.getChildren().clear();
-        for (HttpsClient.SessionSummary session : sessions) {
-            historyList.getChildren().add(createHistoryItemReal(session));
+    private void renderHistoryCards(List<HttpsClient.SessionSummary> sessions) {
+        if (sessionCardList == null) return;
+        sessionCardList.getChildren().clear();
+
+        List<LobbySessionCardModel> models = new ArrayList<>();
+        for (HttpsClient.SessionSummary s : sessions) {
+            String title = "对手: " + opponentOf(s);
+            String sessionId = readString(s, "sessionId");
+            String subtitle = "Session " + sessionId;
+            String metaLeft = readStringOrEmpty(s, "status");
+            String metaRight = readStringOrEmpty(s, "createdAt");
+            models.add(new LobbySessionCardModel(
+                LobbySessionCardModel.Kind.HISTORY,
+                sessionId,
+                title,
+                subtitle,
+                metaLeft,
+                metaRight,
+                readString(s, "fenCode"),
+                false,
+                0,
+                0,
+                "历史"
+            ));
         }
-        updateEmptyState(historyList, historyEmptyState);
+
+        for (LobbySessionCardModel m : models) {
+            sessionCardList.getChildren().add(createSessionCardNode(m));
+        }
+
+        showEmptyIfNeeded(models.isEmpty(), "暂无历史对局");
     }
 
-    private void updateEmptyState(VBox list, VBox emptyState) {
-        if (list == null || emptyState == null) return;
-        boolean isEmpty = list.getChildren().isEmpty();
-        emptyState.setVisible(isEmpty);
-        emptyState.setManaged(isEmpty);
+    private static String opponentOf(HttpsClient.SessionSummary s) {
+        var me = Main.getCurrentUser();
+        String myId = me != null ? me.id().toString() : "";
+        String redId = readString(s, "redPlayerId");
+        String blackId = readString(s, "blackPlayerId");
+        if (myId.equals(redId)) return blackId;
+        if (myId.equals(blackId)) return redId;
+        // 未登录或不在该对局中：退化为显示双方 id
+        return (redId != null ? redId : "RED") + " vs " + (blackId != null ? blackId : "BLACK");
     }
 
     private void updatePaginationLabel() {
         if (paginationLabel == null) return;
+        if (historyTotal <= 0) {
+            paginationLabel.setText("暂无记录");
+            return;
+        }
         int start = historyCurrentPage * PAGE_SIZE + 1;
         int end = Math.min((historyCurrentPage + 1) * PAGE_SIZE, historyTotal);
-        if (historyTotal == 0) {
-            paginationLabel.setText("暂无记录");
-        } else {
-            paginationLabel.setText("显示 " + start + "-" + end + " / " + historyTotal + " 项目");
-        }
-    }
-
-    // ==================== 分页按钮 ====================
-
-    @FXML
-    private void onPageFirst() {
-        if (historyCurrentPage > 0) {
-            historyCurrentPage = 0;
-            loadHistorySessions();
-        }
+        paginationLabel.setText("显示 " + start + "-" + end + " / " + historyTotal);
     }
 
     @FXML
@@ -250,328 +253,330 @@ public class GameLobbyController implements Initializable {
 
     @FXML
     private void onPageNext() {
-        int maxPage = (historyTotal - 1) / PAGE_SIZE;
+        int maxPage = historyTotal > 0 ? (historyTotal - 1) / PAGE_SIZE : 0;
         if (historyCurrentPage < maxPage) {
             historyCurrentPage++;
             loadHistorySessions();
         }
     }
 
-    @FXML
-    private void onPageLast() {
-        int maxPage = (historyTotal - 1) / PAGE_SIZE;
-        if (historyCurrentPage < maxPage) {
-            historyCurrentPage = maxPage;
-            loadHistorySessions();
-        }
-    }
-
-    // ==================== 组件创建 ====================
-
-    /**
-     * 创建进行中对局的列表项
-     */
-    private HBox createOngoingSessionItem(TcpClient.OngoingSession session) {
-        HBox item = new HBox(15);
-        item.getStyleClass().add("list-item");
-        item.setAlignment(Pos.CENTER_LEFT);
-        item.setStyle("-fx-background-color: #e8f5e9;"); // 绿色背景表示进行中
-
-        Circle statusDot = new Circle(5);
-        statusDot.setStyle("-fx-fill: #4caf50;"); // 绿色
-
-        String opponentId = getOpponentId(session.redPlayerId(), session.blackPlayerId());
-        Label nameLabel = new Label("对手: " + opponentId);
-        nameLabel.getStyleClass().add("item-main");
-
-        Region spacer = new Region();
-        HBox.setHgrow(spacer, Priority.ALWAYS);
-
-        Label statusText = new Label("进行中 - " + session.currentSide() + "方走棋");
-        statusText.getStyleClass().add("item-sub");
-        statusText.setStyle("-fx-text-fill: #4caf50; -fx-font-weight: bold;");
-
-        Button continueBtn = new Button("继续对局");
-        continueBtn.getStyleClass().add("create-game-btn");
-        continueBtn.setOnAction(e -> continueOngoingSession(session));
-
-        item.getChildren().addAll(statusDot, nameLabel, spacer, statusText, continueBtn);
-        return item;
-    }
-
-    /**
-     * 创建待处理邀请的列表项
-     */
-    private HBox createPendingSessionItem(TcpClient.PendingSessionInfo pending) {
-        HBox item = new HBox(15);
-        item.getStyleClass().add("list-item");
-        item.setAlignment(Pos.CENTER_LEFT);
-        item.setStyle("-fx-background-color: #fff3e0;"); // 橙色背景表示待处理
-
-        Circle statusDot = new Circle(5);
-        statusDot.setStyle("-fx-fill: #003cff;"); // 蓝色
-
-        String opponentName = pending.isCreator() ? pending.targetUsername() : pending.creatorUsername();
-        Label nameLabel = new Label("对手: " + opponentName);
-        nameLabel.getStyleClass().add("item-main");
-
-        Region spacer = new Region();
-        HBox.setHgrow(spacer, Priority.ALWAYS);
-
-        String statusStr;
-        if (pending.isCreator()) {
-            statusStr = pending.targetJoined() ? "等待对方准备" : "等待对方加入";
-        } else {
-            statusStr = "收到邀请";
-        }
-        Label statusText = new Label(statusStr);
-        statusText.getStyleClass().add("item-sub");
-        statusText.setStyle("-fx-text-fill: #003cff;");
-
-        if (!pending.isCreator() && !pending.targetJoined()) {
-            // 收到邀请，可以接受
-            Button acceptBtn = new Button("接受");
-            acceptBtn.getStyleClass().add("create-game-btn");
-            acceptBtn.setOnAction(e -> acceptInvite(pending.sessionId()));
-            item.getChildren().addAll(statusDot, nameLabel, spacer, statusText, acceptBtn);
-        } else if (pending.isCreator()) {
-            // 我创建的，可以取消
-            Button cancelBtn = new Button("取消");
-            cancelBtn.setStyle("-fx-background-color: #e74c3c; -fx-text-fill: white;");
-            cancelBtn.setOnAction(e -> cancelSession(pending.sessionId()));
-            item.getChildren().addAll(statusDot, nameLabel, spacer, statusText, cancelBtn);
-        } else {
-            item.getChildren().addAll(statusDot, nameLabel, spacer, statusText);
-        }
-
-        return item;
-    }
-
-    private String getOpponentId(String redPlayerId, String blackPlayerId) {
-        String myId = Main.getCurrentUser() != null ? Main.getCurrentUser().id().toString() : "";
-        return myId.equals(redPlayerId) ? blackPlayerId : redPlayerId;
-    }
-
-    private void continueOngoingSession(TcpClient.OngoingSession session) {
-        // 直接进入棋盘界面，使用 session 信息初始化
-        // 这里可以创建一个 GameStartInfo 并传递
-        shutdownExecutor();
-        Main.switchTo(Main.AppScene.CHESSBOARD, "中国象棋 - 继续对局");
-    }
-
-    private void acceptInvite(String sessionId) {
-        TcpClient tcpClient = Main.getTcpClient();
-        if (tcpClient != null) {
-            tcpClient.joinSession(sessionId);
-            ModernDialog.showInfo(Main.getPrimaryStage(), "已接受", "已接受邀请，等待对局开始...");
-        }
-    }
-
-    private void cancelSession(String sessionId) {
-        TcpClient tcpClient = Main.getTcpClient();
-        if (tcpClient != null) {
-            tcpClient.cancelSession(sessionId);
-            // 刷新列表
-            loadPendingSessions();
-        }
-    }
-
-    private HBox createHistoryItemReal(HttpsClient.SessionSummary session) {
-        HBox item = new HBox(15);
-        item.getStyleClass().add("list-item");
-        item.setAlignment(Pos.CENTER_LEFT);
-
-        String shortId = session.sessionId().length() > 8 
-            ? session.sessionId().substring(0, 8) 
-            : session.sessionId();
-        Label idLabel = new Label("#" + shortId);
-        idLabel.getStyleClass().add("item-id");
-        idLabel.setMinWidth(80);
-
-        String currentUserId = Main.getCurrentUser() != null 
-            ? Main.getCurrentUser().id().toString() 
-            : "";
-        String opponentId = currentUserId.equals(session.redPlayerId()) 
-            ? session.blackPlayerId() 
-            : session.redPlayerId();
-        Label oppLabel = new Label("对手: " + opponentId);
-        oppLabel.getStyleClass().add("item-main");
-
-        Label resLabel = new Label();
-        switch (session.status()) {
-            case "FINISHED" -> {
-                resLabel.setText("已结束");
-                resLabel.getStyleClass().add("result-draw");
-            }
-            case "RED_WIN" -> {
-                boolean iWon = currentUserId.equals(session.redPlayerId());
-                resLabel.setText(iWon ? "你获胜" : "失败");
-                resLabel.getStyleClass().add(iWon ? "result-win" : "result-loss");
-            }
-            case "BLACK_WIN" -> {
-                boolean iWon = currentUserId.equals(session.blackPlayerId());
-                resLabel.setText(iWon ? "你获胜" : "失败");
-                resLabel.getStyleClass().add(iWon ? "result-win" : "result-loss");
-            }
-            case "DRAW" -> {
-                resLabel.setText("和棋");
-                resLabel.getStyleClass().add("result-draw");
-            }
-            default -> {
-                resLabel.setText(session.status());
-                resLabel.getStyleClass().add("result-draw");
-            }
-        }
-
-        Region spacer = new Region();
-        HBox.setHgrow(spacer, Priority.ALWAYS);
-
-        Label dateLabel = new Label("时间: " + session.createdAt());
-        dateLabel.getStyleClass().add("item-sub");
-
-        item.getChildren().addAll(idLabel, oppLabel, resLabel, spacer, dateLabel);
-        item.setOnMouseClicked(e -> openHistoryReplay(session.sessionId()));
-
-        return item;
-    }
-
-    private void openHistoryReplay(String sessionId) {
-        boolean confirm = ModernDialog.showConfirm(Main.getPrimaryStage(), 
-            "查看历史棋局", "确定要查看这局棋的回放吗？");
-        
-        if (!confirm) return;
-
-        Task<HttpsClient.SessionDetailResult> task = new Task<>() {
-            @Override
-            protected HttpsClient.SessionDetailResult call() {
-                HttpsClient client = Main.getHttpsClient();
-                return client.getSessionDetail(sessionId);
-            }
-        };
-
-        task.setOnSucceeded(e -> {
-            HttpsClient.SessionDetailResult result = task.getValue();
-            Platform.runLater(() -> {
-                if (result instanceof HttpsClient.SessionDetailResult.Success success) {
-                    openChessboardInReplayMode(success.session(), success.actions());
-                } else if (result instanceof HttpsClient.SessionDetailResult.Failure failure) {
-                    ModernDialog.showError(Main.getPrimaryStage(), "加载失败", failure.error());
-                }
-            });
-        });
-
-        task.setOnFailed(e -> {
-            Platform.runLater(() -> {
-                Throwable ex = task.getException();
-                ModernDialog.showError(Main.getPrimaryStage(), "加载失败", 
-                    ex != null ? ex.getMessage() : "未知错误");
-            });
-        });
-
-        executor.submit(task);
-    }
-
-    private void openChessboardInReplayMode(HttpsClient.SessionSummary session, 
-                                            List<HttpsClient.ActionRecord> actions) {
-        ChessboardController.setReplayMode(session, actions);
-        shutdownExecutor();
-        Main.switchTo(Main.AppScene.CHESSBOARD, "历史回放 - 只读模式");
-    }
-
-    /**
-     * 关闭线程池，防止资源泄露
-     */
-    private void shutdownExecutor() {
-        executor.shutdownNow();
-    }
-
-    // ==================== 创建对局 ====================
+    // ===== 新对局 =====
 
     @FXML
-    private void handleCreateGame() {
-        showCreateGameDialog(null);
-    }
+    private void onCreateNewGame() {
+        try {
+            Dialog<ButtonType> dialog = new Dialog<>();
+            dialog.setTitle("新对局");
+            dialog.initOwner(Main.getPrimaryStage());
 
-    private void showCreateGameDialog(String targetUser) {
-        Dialog<ButtonType> dialog = new Dialog<>();
-        dialog.setTitle("创建棋局");
-        dialog.initOwner(Main.getPrimaryStage());
-        
-        GridPane grid = new GridPane();
-        grid.setHgap(20);
-        grid.setVgap(10);
-        grid.setPadding(new Insets(20));
+            // stylesheets（补齐主题）
+            URL globalCssUrl = getClass().getResource("/ui/resources/atlanta-nord-light.css");
+            if (globalCssUrl != null) dialog.getDialogPane().getStylesheets().add(globalCssUrl.toExternalForm());
+            URL pageCssUrl = getClass().getResource("/ui/resources/GameLobby.css");
+            if (pageCssUrl != null) dialog.getDialogPane().getStylesheets().add(pageCssUrl.toExternalForm());
 
-        VBox configBox = new VBox(10);
-        Label lblSide = new Label("选择持方:");
-        ToggleGroup sideGroup = new ToggleGroup();
-        RadioButton rbRed = new RadioButton("红方 (先手)");
-        RadioButton rbBlack = new RadioButton("黑方 (后手)");
-        rbRed.setToggleGroup(sideGroup); 
-        rbRed.setSelected(true);
-        rbBlack.setToggleGroup(sideGroup);
+            FXMLLoader loader = new FXMLLoader(getClass().getResource("/ui/resources/components/NewGameDialog.fxml"));
+            Parent content = loader.load();
+            NewGameDialogController ctrl = loader.getController();
 
-        Label lblTime = new Label("计时设置:");
-        ComboBox<String> cbTime = new ComboBox<>();
-        cbTime.getItems().addAll("无计时", "3分钟", "5分钟", "10分钟");
-        cbTime.getSelectionModel().selectFirst();
+            // FEN 实时预览：仅当输入合法（或为空=默认开局）时更新左侧棋盘
+            if (ctrl != null && gamePaneController != null) {
+                ctrl.setOnValidFenChanged(fen -> {
+                    // fen == null 表示默认开局
+                    String previewFen = fen != null ? fen : core.Board.INITIAL_CODE.toString();
+                    Platform.runLater(() -> gamePaneController.setFen(previewFen));
+                });
+            }
 
-        configBox.getChildren().addAll(lblSide, rbRed, rbBlack, new Separator(), lblTime, cbTime);
+            dialog.getDialogPane().setContent(content);
+            ButtonType ok = new ButtonType("创建", ButtonBar.ButtonData.OK_DONE);
+            dialog.getDialogPane().getButtonTypes().addAll(ButtonType.CANCEL, ok);
 
-        VBox userBox = new VBox(10);
-        Label lblUser = new Label("对手用户名:");
-        TextField tfTarget = new TextField(targetUser == null ? "" : targetUser);
-        tfTarget.setPromptText("输入对手用户名");
-        tfTarget.setEditable(targetUser == null);
-        
-        Label hint = new Label("(服务器暂不支持查询在线用户列表，\n请直接输入对手用户名)");
-        hint.setStyle("-fx-text-fill: #999; -fx-font-size: 11px;");
-        
-        userBox.getChildren().addAll(lblUser, tfTarget, hint);
+            dialog.showAndWait().ifPresent(type -> {
+                if (type != ok) return;
 
-        grid.add(configBox, 0, 0);
-        grid.add(new Separator(javafx.geometry.Orientation.VERTICAL), 1, 0);
-        grid.add(userBox, 2, 0);
-
-        dialog.getDialogPane().setContent(grid);
-        
-        ButtonType btnCreate = new ButtonType("发送邀请", ButtonBar.ButtonData.OK_DONE);
-        dialog.getDialogPane().getButtonTypes().addAll(ButtonType.CANCEL, btnCreate);
-
-        URL cssUrl = getClass().getResource("/ui/resources/GameLobby.css");
-        if (cssUrl != null) {
-            dialog.getDialogPane().getStylesheets().add(cssUrl.toExternalForm());
-        }
-
-        dialog.showAndWait().ifPresent(type -> {
-            if (type == btnCreate) {
-                String target = tfTarget.getText().trim();
-                if (target.isEmpty()) {
-                    ModernDialog.showError(Main.getPrimaryStage(), "错误", "请输入对手用户名");
+                NewGameDialogController.NewGameParams params = ctrl.buildParamsOrNull();
+                if (params == null) {
+                    ModernDialog.showError(Main.getPrimaryStage(), "参数错误", "FEN 无法解析，请检查后重试");
                     return;
                 }
 
-                boolean isRed = rbRed.isSelected();
-                boolean isTimed = !cbTime.getValue().equals("不计时");
-                int duration = switch (cbTime.getValue()) {
-                    case "每方10分钟" -> 600;
-                    case "每方15分钟" -> 900;
-                    case "每方30分钟" -> 1800;
-                    default -> 0;
-                };
-
                 TcpClient tcpClient = Main.getTcpClient();
-                if (tcpClient != null) {
-                    tcpClient.createSession(target, isRed, null, isTimed, duration);
-                    ModernDialog.showInfo(Main.getPrimaryStage(), "邀请已发送", 
-                        "已向 " + target + " 发送对局邀请，等待对方确认...");
-                    // 刷新列表
-                    loadPendingSessions();
-                } else {
-                    ModernDialog.showError(Main.getPrimaryStage(), "连接错误", 
-                        "未连接到游戏服务器，请重新登录");
+                if (tcpClient == null) {
+                    ModernDialog.showError(Main.getPrimaryStage(), "未连接", "请先登录并连接服务器");
+                    return;
                 }
+
+                String invite = inviteUsernameField != null ? inviteUsernameField.getText().trim() : "";
+                if (invite != null && invite.isBlank()) invite = null;
+
+                if (invite != null) pendingInviteTarget = invite;
+
+                tcpClient.createPending(params.isRed(), params.fen(), params.timed(), params.durationPerSide(), params.durationPerMove());
+            });
+
+            // 弹窗关闭后：把左侧预览恢复为默认开局（避免停留在某个手工 FEN 上）
+            if (gamePaneController != null) {
+                Platform.runLater(() -> gamePaneController.setFen(core.Board.INITIAL_CODE.toString()));
+            }
+
+        } catch (Exception e) {
+            ModernDialog.showError(Main.getPrimaryStage(), "创建失败", e.getMessage());
+        }
+    }
+
+    public void onPendingSessionCreated(TcpClient.PendingSessionInfo session) {
+        Platform.runLater(() -> {
+            if (pendingInviteTarget != null && !pendingInviteTarget.isBlank()) {
+                TcpClient tcpClient = Main.getTcpClient();
+                if (tcpClient != null) tcpClient.invite(readString(session, "sessionId"), pendingInviteTarget);
+                pendingInviteTarget = null;
+            }
+
+            if (gamePaneController != null) {
+                gamePaneController.setSessionId(readString(session, "sessionId"));
+                String fen = readString(session, "fenCode");
+                if (fen != null) gamePaneController.setFen(fen);
+            }
+
+            cachedReconnectState = ClientEventListener.getInstance().getCachedReconnectState();
+            if (!isHistoryTab()) refreshNewGameListFromReconnectState();
+        });
+    }
+
+    public void onPlayerJoined(String sessionId, String username) {
+        Platform.runLater(() -> {
+            cachedReconnectState = ClientEventListener.getInstance().getCachedReconnectState();
+            if (!isHistoryTab()) refreshNewGameListFromReconnectState();
+        });
+    }
+
+    public void onPlayerQuit(String sessionId) {
+        Platform.runLater(() -> {
+            cachedReconnectState = ClientEventListener.getInstance().getCachedReconnectState();
+            if (!isHistoryTab()) refreshNewGameListFromReconnectState();
+        });
+    }
+
+    public void onPlayerReadyChanged(String sessionId, String userId, boolean ready) {
+        Platform.runLater(() -> {
+            cachedReconnectState = ClientEventListener.getInstance().getCachedReconnectState();
+            if (!isHistoryTab()) refreshNewGameListFromReconnectState();
+        });
+    }
+
+    public void onSessionCancelled(String sessionId) {
+        Platform.runLater(() -> {
+            cachedReconnectState = ClientEventListener.getInstance().getCachedReconnectState();
+            if (!isHistoryTab()) refreshNewGameListFromReconnectState();
+        });
+    }
+
+    public void updateReconnectState(TcpClient.ReconnectState state) {
+        this.cachedReconnectState = state;
+        Platform.runLater(() -> {
+            if (!isHistoryTab()) refreshNewGameListFromReconnectState();
+        });
+    }
+
+    private void refreshNewGameListFromReconnectState() {
+        if (sessionCardList == null) return;
+        sessionCardList.getChildren().clear();
+
+        if (cachedReconnectState == null) {
+            showEmptyIfNeeded(true, "未加载到服务器状态");
+            return;
+        }
+
+        List<LobbySessionCardModel> models = new ArrayList<>();
+
+        if (cachedReconnectState.hasOngoingSession()) {
+            TcpClient.GameSessionInfo s = readRecord(cachedReconnectState, "ongoingSession", TcpClient.GameSessionInfo.class);
+            models.add(new LobbySessionCardModel(
+                LobbySessionCardModel.Kind.ONGOING,
+                readString(s, "sessionId"),
+                "进行中",
+                "Session " + readString(s, "sessionId"),
+                readBoolean(s, "isTimed") ? ("计时 " + readInt(s, "durationPerSide") + "s") : "不计时",
+                "轮到: " + readString(s, "currentSide"),
+                readString(s, "fenCode"),
+                readBoolean(s, "isTimed"),
+                readInt(s, "durationPerSide"),
+                readInt(s, "durationPerMove"),
+                "进行中"
+            ));
+        }
+
+        if (cachedReconnectState.hasPendingSession()) {
+            TcpClient.PendingSessionInfo p = readRecord(cachedReconnectState, "pendingSession", TcpClient.PendingSessionInfo.class);
+            models.add(new LobbySessionCardModel(
+                LobbySessionCardModel.Kind.PENDING_CREATED,
+                readString(p, "sessionId"),
+                "待开始",
+                "创建者: " + readString(p, "creatorUsername"),
+                readBoolean(p, "isTimed") ? ("计时 " + readInt(p, "durationPerSide") + "s") : "不计时",
+                p.isTargetJoined() ? ("对手: " + readString(p, "targetUsername")) : "未加入",
+                readString(p, "fenCode"),
+                readBoolean(p, "isTimed"),
+                readInt(p, "durationPerSide"),
+                readInt(p, "durationPerMove"),
+                "等待"
+            ));
+        }
+
+        for (TcpClient.PendingSessionInfo inv : readList(cachedReconnectState, "invitations", TcpClient.PendingSessionInfo.class)) {
+            models.add(new LobbySessionCardModel(
+                LobbySessionCardModel.Kind.INVITATION,
+                readString(inv, "sessionId"),
+                "收到邀请",
+                readString(inv, "creatorUsername") + " 邀请你对弈",
+                readBoolean(inv, "isTimed") ? ("计时 " + readInt(inv, "durationPerSide") + "s") : "不计时",
+                readString(inv, "creatorSide"),
+                readString(inv, "fenCode"),
+                readBoolean(inv, "isTimed"),
+                readInt(inv, "durationPerSide"),
+                readInt(inv, "durationPerMove"),
+                "待处理"
+            ));
+        }
+
+        for (LobbySessionCardModel m : models) {
+            sessionCardList.getChildren().add(createSessionCardNode(m));
+        }
+
+        showEmptyIfNeeded(models.isEmpty(), "暂无新对局/邀请");
+
+        if (!models.isEmpty()) {
+            previewModel(models.getFirst());
+        }
+    }
+
+    private Parent createSessionCardNode(LobbySessionCardModel model) {
+        try {
+            FXMLLoader loader = new FXMLLoader(getClass().getResource("/ui/resources/components/SessionCard.fxml"));
+            Parent node = loader.load();
+            SessionCardController ctrl = loader.getController();
+
+            ctrl.setModel(model);
+            ctrl.setOnSelected(this::previewModel);
+            ctrl.setOnPrimaryAction(this::primaryActionForModel);
+
+            return node;
+        } catch (Exception e) {
+            return new Label(model.title());
+        }
+    }
+
+    private void previewModel(LobbySessionCardModel model) {
+        if (gamePaneController == null || model == null) return;
+        gamePaneController.setSessionId(model.sessionId());
+        if (model.previewFen() != null) gamePaneController.setFen(model.previewFen());
+
+        String primary = switch (model.kind()) {
+            case HISTORY -> "进入回放";
+            case ONGOING -> "继续对局";
+            case PENDING_CREATED -> "等待加入";
+            case INVITATION -> "查看邀请";
+        };
+        gamePaneController.setPrimaryButtonText(primary);
+
+        gamePaneController.setOnPrimaryAction(() -> {
+            if (model.kind() == LobbySessionCardModel.Kind.HISTORY) {
+                ModernDialog.showInfo(Main.getPrimaryStage(), "提示", "回放加载（待实现）：请先使用旧回放入口");
+            } else {
+                Main.switchTo(Main.AppScene.CHESSBOARD);
             }
         });
+    }
+
+    private void primaryActionForModel(LobbySessionCardModel model) {
+        TcpClient tcpClient = Main.getTcpClient();
+        if (tcpClient == null) {
+            ModernDialog.showError(Main.getPrimaryStage(), "未连接", "请先登录并连接服务器");
+            return;
+        }
+
+        switch (model.kind()) {
+            case INVITATION -> tcpClient.joinPending(model.sessionId());
+            case PENDING_CREATED -> {
+                String target = inviteUsernameField != null ? inviteUsernameField.getText().trim() : "";
+                if (target == null || target.isBlank()) {
+                    ModernDialog.showInfo(Main.getPrimaryStage(), "提示", "请输入要邀请的用户名（右侧输入框）");
+                    return;
+                }
+                tcpClient.invite(model.sessionId(), target);
+                ModernDialog.showInfo(Main.getPrimaryStage(), "已发送", "已邀请 " + target);
+            }
+            case ONGOING -> Main.switchTo(Main.AppScene.CHESSBOARD);
+            case HISTORY -> ModernDialog.showInfo(Main.getPrimaryStage(), "提示", "回放（待实现）");
+        }
+    }
+
+    private void showEmptyIfNeeded(boolean empty, String text) {
+        if (emptyState == null || emptyStateText == null) return;
+        emptyState.setVisible(empty);
+        emptyState.setManaged(empty);
+        if (text != null) emptyStateText.setText(text);
+    }
+
+    // ==================== record 访问兼容层（用于 IDE 误报兜底） ====================
+
+    private static <T> T readRecord(Object record, String componentName, Class<T> type) {
+        Object v = readAny(record, componentName);
+        return type.isInstance(v) ? type.cast(v) : null;
+    }
+
+    private static String readString(Object record, String componentName) {
+        Object v = readAny(record, componentName);
+        return v instanceof String s ? s : null;
+    }
+
+    private static String readStringOrEmpty(Object record, String componentName) {
+        String s = readString(record, componentName);
+        return s != null ? s : "";
+    }
+
+    private static int readInt(Object record, String componentName) {
+        Object v = readAny(record, componentName);
+        return v instanceof Number n ? n.intValue() : 0;
+    }
+
+    private static boolean readBoolean(Object record, String componentName) {
+        Object v = readAny(record, componentName);
+        return v instanceof Boolean b && b;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <T> List<T> readList(Object record, String componentName, Class<T> elementType) {
+        Object v = readAny(record, componentName);
+        if (!(v instanceof List<?> list)) return List.of();
+        // 只做浅过滤，避免 ClassCastException
+        var out = new ArrayList<T>(list.size());
+        for (Object o : list) {
+            if (elementType.isInstance(o)) out.add((T) o);
+        }
+        return out;
+    }
+
+    private static Object readAny(Object record, String componentName) {
+        if (record == null || componentName == null) return null;
+        try {
+            // 优先走 record component accessor（最快）
+            var m = record.getClass().getMethod(componentName);
+            return m.invoke(record);
+        } catch (Exception ignored) {
+        }
+        try {
+            // 兜底：通过 RecordComponent 找 accessor
+            RecordComponent[] comps = record.getClass().getRecordComponents();
+            if (comps == null) return null;
+            for (RecordComponent c : comps) {
+                if (componentName.equals(c.getName())) {
+                    return c.getAccessor().invoke(record);
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return null;
     }
 }

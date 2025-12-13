@@ -108,7 +108,7 @@ public class ChessboardController implements Initializable {
             ClientEventListener listener = ClientEventListener.getInstance();
             listener.setChessboardController(this);
             
-            TcpClient.GameStartInfo pending = listener.getPendingGameStart();
+            TcpClient.GameSessionInfo pending = listener.getPendingGameStart();
             if (pending != null) {
                 initNetworkGame(pending, listener.getTcpClient());
                 listener.clearPendingGameStart();
@@ -603,13 +603,11 @@ public class ChessboardController implements Initializable {
     private void handleResignRequest() {
         boolean confirm = ModernDialog.showConfirm(Main.getPrimaryStage(), "确认认输", "确定要认输吗？");
         if (confirm) {
-            if (isNetworkMode) {
-                gameClient.sendResignRequest();
+            if (isNetworkMode && tcpClient != null && currentSessionId != null) {
+                tcpClient.resign(currentSessionId);
             } else {
-                if (session != null && session.isPlayerInSession(localPlayerID)) {
-                    session.resign(localPlayerID);
-                }
-                showGameOver("你已认输", session.getCurrentSide().opposite());
+                // 本地模式直接结束
+                showGameOver("你已认输", session != null ? session.getCurrentSide().opposite() : null);
                 disableAllButtons();
             }
         }
@@ -1037,10 +1035,8 @@ public class ChessboardController implements Initializable {
 
         @Override
         public void sendResignRequest() {
-            if (session.isPlayerInSession(localPlayerID)) {
-                session.resign(localPlayerID);
-            }
-            showGameOver("你已认输", session.getCurrentSide().opposite());
+            // 本地模式直接结束游戏
+            showGameOver("你已认输", session != null ? session.getCurrentSide().opposite() : null);
         }
 
         @Override
