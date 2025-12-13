@@ -1,20 +1,25 @@
 package core;
 
 public enum Verdict {
-	ONGOING(""),
-	CHECK("将军"),
-	CHECKMATE("将死"),
-	STALEMATE("困毙"),
-	SUICIDE("自杀"),
-	PERPETUAL_CHECK("长打");
+	ONGOING("", false, false),
+	CHECK("将军", false, false),
+	CHECKMATE("将死", true, true),
+	STALEMATE("困毙", true, false),
+	SUICIDE("自杀", true, false),
+	PERPETUAL_CHECK("长打", true, false);
 
-	private String readable;
+	public final String readable;
+	public final boolean isTerminal;
+	public final boolean isActorWinner;
+
 	@Override
 	public String toString () {
 		return readable;
 	}
-	Verdict (String readable) {
+	Verdict (String readable, boolean isTerminal, boolean isActorWinner) {
 		this.readable = readable;
+		this.isTerminal = isTerminal;
+		this.isActorWinner = isActorWinner;
 	}
 
 	public static Verdict evaluate (Board board, Move move) {
@@ -30,7 +35,6 @@ public enum Verdict {
 	}
 
 	public static boolean isStalemate (Board board, Side side) { // side使得对方无合法走法。
-		var pobs = board.getOnBoardPieces(side);
 		var oppPobs = board.getOnBoardPieces(side.opposite());
 		for (var pob : oppPobs) {
 			var dests =	pob.legalDests ();

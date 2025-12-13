@@ -4,27 +4,21 @@ import session.Session;
 
 public class FENCode {
     private String data;
-    
-    // 初始布局字符串常量
     private static final String INITIAL_FEN_STRING = 
         "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR w - - 0 1";
     private static final String EMPTY_FEN_STRING = 
         "9/9/9/9/9/9/9/9/9/9 w - - 0 1";
-    
-    // 使用延迟初始化避免循环依赖
     public static FENCode INITIAL_CODE;
     public static FENCode EMPTY_CODE;
     
     static {
-        // 直接设置 data 字段，跳过验证（这些是已知有效的 FEN 字符串）
         INITIAL_CODE = new FENCode();
         INITIAL_CODE.data = INITIAL_FEN_STRING;
         
         EMPTY_CODE = new FENCode();
         EMPTY_CODE.data = EMPTY_FEN_STRING;
     }
-    
-    // 私有无参构造器，用于静态初始化
+
     private FENCode() {}
 
     public FENCode (FENCode other) {
@@ -86,7 +80,7 @@ public class FENCode {
 
     public void decodeToBoard (Board board) {
         if (board == null)
-            board = new Board ();
+            throw new IllegalArgumentException ("Board cannot be null.");
         var rows = data.split ("/");
         PieceOnBoard[] redOnBoards = board.redOnBoards;
         PieceOnBoard[] blackOnBoards = board.blackOnBoards;
@@ -193,5 +187,10 @@ public class FENCode {
             default -> '?';
         };
         return pos.getSide () == Side.RED ? Character.toUpperCase(c) : c;
+    }
+
+    @Override
+    protected Object clone() {
+        return new FENCode(this);
     }
 }

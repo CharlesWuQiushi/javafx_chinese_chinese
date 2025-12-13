@@ -5,15 +5,11 @@ import core.*;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.locks.ReentrantLock;
 
-/**
- * 对局会话
- * 
- * 线程安全设计：
- * - 使用 ReentrantLock 保护所有状态修改操作
- * - 读操作返回不可变视图或副本
- */
+import com.fasterxml.jackson.databind.node.ObjectNode;
+
+import static server.JsonHelpers.*;
+
 public class Session {
 	protected UUID sessionID;
 	protected UUID redPlayerID, blackPlayerID;
@@ -22,14 +18,14 @@ public class Session {
 	protected ArrayList<MoveOnBoardNotated> movesHistory;
 	protected Board board;
 
-	protected ArrayList<Action> actionHistory;
-
 	protected boolean isTimed;
-	
-	// 线程安全：保护 session 状态的锁
-	private final ReentrantLock lock = new ReentrantLock();
+	protected int durationPerSide;
+	protected int durationPerMove;
 
-	public Session(UUID redPlayerID, UUID blackPlayerID, FENCode initial_layout, boolean isTimed, int durationPerSide) {
+	protected UUID drawRequestById;
+
+	public Session(UUID redPlayerID, UUID blackPlayerID, FENCode initial_layout,
+			boolean isTimed, int durationPerSide, int durationPerMove) {
 
 		this.board = new Board(initial_layout);
 
@@ -37,22 +33,21 @@ public class Session {
 		this.redPlayerID = redPlayerID;
 		this.blackPlayerID = blackPlayerID;
 
-		this.actionHistory = new ArrayList<>();
 		this.movesHistory = new ArrayList<>();
 		this.boardHistory = new ArrayList<>();
 		this.boardHistory.add(initial_layout);
 
 		this.isTimed = isTimed;
-	}
-	
-	public Session() {}
+		this.durationPerSide = durationPerSide;
+		this.durationPerMove = durationPerMove;
 
-	/**
-	 * 获取 session 锁（供外部需要原子操作时使用）
-	 */
-	public ReentrantLock getLock() {
-		return lock;
+		this.drawRequestById = null;
 	}
+
+	public Session() {
+	}
+
+	/* Getters */
 
 	public boolean isTimed() {
 		return isTimed;
@@ -61,129 +56,92 @@ public class Session {
 	public UUID getSessionID() {
 		return sessionID;
 	}
-	
+
 	public UUID getRedPlayerID() {
 		return redPlayerID;
 	}
-	
+
 	public UUID getBlackPlayerID() {
 		return blackPlayerID;
 	}
-	
+
 	public void setRedPlayerID(UUID redPlayer) {
-		lock.lock();
-		try {
-			this.redPlayerID = redPlayer;
-		} finally {
-			lock.unlock();
-		}
-	}
-	
-	public void setBlackPlayerID(UUID blackPlayer) {
-		lock.lock();
-		try {
-			this.blackPlayerID = blackPlayer;
-		} finally {
-			lock.unlock();
-		}
+		this.redPlayerID = redPlayer;
 	}
 
-	/**
-	 * 获取棋盘历史（返回不可变副本）
-	 */
+	public void setBlackPlayerID(UUID blackPlayer) {
+		this.blackPlayerID = blackPlayer;
+	}
+
 	public List<FENCode> getBoardHistory() {
-		lock.lock();
-		try {
-			return List.copyOf(boardHistory);
-		} finally {
-			lock.unlock();
-		}
+		return List.copyOf(boardHistory);
 	}
-	
-	/**
-	 * 获取当前棋盘历史大小（无需复制）
-	 */
+
 	public int getBoardHistorySize() {
-		lock.lock();
-		try {
-			return boardHistory.size();
-		} finally {
-			lock.unlock();
-		}
+		return boardHistory.size();
 	}
-	
+
 	public Board getBoard() {
-		return board;  // Board 内部操作需要在持有 session lock 时进行
+		return board;
 	}
-	
+
 	public Side getCurrentSide() {
-		lock.lock();
-		try {
-			return boardHistory.size() % 2 == 1 ? Side.RED : Side.BLACK;
-		} finally {
-			lock.unlock();
-		}
-	}
-	
-	public UUID getCurrentPlayerID() {
-		lock.lock();
-		try {
-			return getCurrentSideInternal() == Side.RED ? redPlayerID : blackPlayerID;
-		} finally {
-			lock.unlock();
-		}
-	}
-	
-	// 内部方法，假设已持有锁
-	private Side getCurrentSideInternal() {
 		return boardHistory.size() % 2 == 1 ? Side.RED : Side.BLACK;
 	}
 
-	/**
-	 * 获取走棋历史（返回不可变副本）
-	 */
-	public List<MoveOnBoardNotated> getMovesHistory() {
-		lock.lock();
-		try {
-			return List.copyOf(movesHistory);
-		} finally {
-			lock.unlock();
-		}
+	public UUID getCurrentPlayerID() {
+		return getCurrentSide() == Side.RED ? redPlayerID : blackPlayerID;
 	}
 
-	/**
-	 * 执行走棋（线程安全）
-	 */
+	public UUID getOpponentPlayerID(UUID playerID) {
+		if (!isPlayerInSession(playerID))
+			return null;
+		return playerID.equals(redPlayerID) ? blackPlayerID : redPlayerID;
+	}
+
+	public List<MoveOnBoardNotated> getMovesHistory() {
+		return List.copyOf(movesHistory);
+	}
+
+	/* Operations */
+
+	public MoveOnBoardNotated move(int fx, int fy, int tx, int ty) {
+		PieceOnBoard piece = board.at(fx, fy);
+		if (piece == null)
+			return null;
+		Side currentSide = getCurrentSide();
+		if (piece.getSide() != currentSide)
+			return null;
+		Location to = new Location(tx, ty);
+		if (!piece.legalDests().contains(to))
+			return null;
+
+		MoveOnBoard mob = new MoveOnBoard(piece, to);
+		return move(mob);
+	}
+
 	public MoveOnBoardNotated move(MoveOnBoard m) {
-		lock.lock();
-		try {
+		synchronized (this) {
 			MoveOnBoardNotated mot = board.move(m);
 			boardHistory.add(new FENCode(board));
 			movesHistory.add(mot);
 			return mot;
-		} finally {
-			lock.unlock();
 		}
 	}
-	
+
 	public boolean isPlayerInSession(UUID playerID) {
 		return playerID.equals(redPlayerID) || playerID.equals(blackPlayerID);
 	}
 
-	/**
-	 * 悔棋（线程安全）
-	 */
 	public boolean undo(UUID playerID) {
-		lock.lock();
-		try {
-			Side sideToMove = getCurrentSideInternal();
+		synchronized (this) {
+			Side sideToMove = getCurrentSide();
 			if (!isPlayerInSession(playerID))
 				return false;
-			int delta = 0;
+			int delta = 2;
 			if ((sideToMove == Side.RED && !playerID.equals(redPlayerID)) ||
-				(sideToMove == Side.BLACK && !playerID.equals(blackPlayerID)))
+					(sideToMove == Side.BLACK && !playerID.equals(blackPlayerID)))
 				delta = 1;
-			else delta = 2;
 			if (boardHistory.size() <= delta)
 				return false;
 			FENCode fen = boardHistory.get(boardHistory.size() - delta);
@@ -194,19 +152,56 @@ public class Session {
 				delta--;
 			}
 			return true;
-		} finally {
-			lock.unlock();
 		}
 	}
 
-	public void resign(UUID playerId) {
-		lock.lock();
-		try {
+	public void requestDraw(UUID playerId) {
+		synchronized (this) {
 			if (isPlayerInSession(playerId)) {
-				actionHistory.add(new DoResign(playerId));
+				drawRequestById = playerId;
 			}
-		} finally {
-			lock.unlock();
 		}
+	}
+
+	public UUID getDrawRequestorId() {
+		return drawRequestById;
+	}
+
+	/* Utils */
+
+	public ObjectNode toJsonNode(boolean detailed) {
+		ObjectNode node = mapper.createObjectNode();
+		synchronized (this) {
+			node.put("session_id", sessionID.toString());
+			node.put("red_player_id", redPlayerID.toString());
+			node.put("black_player_id", blackPlayerID.toString());
+			node.put("is_timed", isTimed);
+			node.put("duration_per_side", durationPerSide);
+			node.put("duration_per_move", durationPerMove);
+			node.put("current_side", getCurrentSide().name());
+			node.put("current_player_id", getCurrentPlayerID().toString());
+			node.put("fen_code", board.getFENCode().toString());
+			node.put("move_count", movesHistory.size());
+			if (!detailed) {
+				return node;
+			}
+
+			var boardHistoryArray = mapper.createArrayNode();
+			for (FENCode fen : boardHistory) {
+				boardHistoryArray.add(fen.toString());
+			}
+			node.set("board_history", boardHistoryArray);
+
+			var movesHistoryArray = mapper.createArrayNode();
+			for (MoveOnBoardNotated move : movesHistory) {
+				movesHistoryArray.add(move.toJsonNode());
+			}
+			node.set("moves_history", movesHistoryArray);
+			return node;
+		}
+	}
+
+	public String toJsonString(boolean detailed) {
+		return toJsonNode(detailed).toString();
 	}
 }

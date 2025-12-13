@@ -20,17 +20,17 @@ public class NettyHttpsServer {
     }
 
     public void start() throws Exception {
-        // 确保数据库已初始化
         try {
             DatabaseManager.initialize();
+            assert (DatabaseManager.testConnection());
         } catch (Exception e) {
-            System.err.println("Failed to initialize database: " + e.getMessage());
-            System.err.println("HTTPS server not started.");
+            System.err.println("[HTTPS] ERROR: Failed to initialize database: " + e.getMessage());
+            System.err.println("[HTTPS] ERROR: HTTPS server not started.");
             return;
         }
+
         SelfSignedCertificate ssc = new SelfSignedCertificate();
         SslContext sslCtx = SslContextBuilder.forServer(ssc.certificate(), ssc.privateKey()).build();
-
         bossGroup = new NioEventLoopGroup(1);
         workerGroup = new NioEventLoopGroup();
 
@@ -52,13 +52,12 @@ public class NettyHttpsServer {
                 .childOption(ChannelOption.SO_KEEPALIVE, true);
 
             ChannelFuture f = b.bind(port).sync();
-            System.out.println("HTTPS Server started on port " + port);
-            System.out.println("Endpoints:");
-            System.out.println("  POST https://localhost:" + port + "/register");
-            System.out.println("  POST https://localhost:" + port + "/login");
-            System.out.println("  POST https://localhost:" + port + "/sessions");
-            System.out.println("  POST https://localhost:" + port + "/session");
-
+            System.out.println("[HTTPS] HTTPS Server started on port " + port);
+            System.out.println("[HTTPS] Endpoints:");
+            System.out.println("[HTTPS]   POST https://localhost:" + port + "/register");
+            System.out.println("[HTTPS]   POST https://localhost:" + port + "/login");
+            System.out.println("[HTTPS]   POST https://localhost:" + port + "/sessions");
+            System.out.println("[HTTPS]   POST https://localhost:" + port + "/session");
             f.channel().closeFuture().sync();
         } finally {
             shutdown();
@@ -66,7 +65,7 @@ public class NettyHttpsServer {
     }
 
     public void shutdown() {
-        System.out.println("Shutting down HTTPS server...");
+        System.out.println("[HTTPS] Shutting down HTTPS server...");
         
         // 在每个 EventLoop 线程中关闭数据库连接
         if (workerGroup != null) {
@@ -78,7 +77,7 @@ public class NettyHttpsServer {
         if (bossGroup != null) {
             bossGroup.shutdownGracefully();
         }
-        System.out.println("HTTPS server shutdown complete.");
+        System.out.println("[HTTPS] HTTPS server shutdown complete.");
     }
 
     public static void main(String[] args) throws Exception {

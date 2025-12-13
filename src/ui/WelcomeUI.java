@@ -14,6 +14,7 @@ import java.net.URL;
  * 欢迎界面
  * 纯 Java 代码构建（不使用 FXML）
  */
+@Deprecated
 public class WelcomeUI extends Application {
 
     private Stage primaryStage;
@@ -28,9 +29,9 @@ public class WelcomeUI extends Application {
         btnRegister.getStyleClass().add("welcome-button");
         btnLogin.getStyleClass().add("welcome-button");
 
-        // 使用 Main.switchScene 统一导航
-        btnRegister.setOnAction(e -> Main.switchScene("/ui/resources/register.fxml", "用户注册"));
-        btnLogin.setOnAction(e -> Main.switchScene("/ui/resources/login.fxml", "用户登录"));
+        // 使用统一的场景切换接口
+        btnRegister.setOnAction(e -> Main.switchTo(Main.AppScene.REGISTER));
+        btnLogin.setOnAction(e -> Main.switchTo(Main.AppScene.LOGIN));
 
         HBox buttonBox = new HBox(200);
         buttonBox.setAlignment(Pos.CENTER);
@@ -43,8 +44,8 @@ public class WelcomeUI extends Application {
         btnTestLobby.setStyle("-fx-font-size: 14px; -fx-padding: 10 20;");
         btnTestBoard.setStyle("-fx-font-size: 14px; -fx-padding: 10 20;");
         
-        btnTestLobby.setOnAction(e -> Main.switchScene("/ui/resources/GameLobby.fxml", "游戏大厅"));
-        btnTestBoard.setOnAction(e -> Main.switchScene("/ui/resources/Chessboard.fxml", "棋盘测试"));
+        btnTestLobby.setOnAction(e -> Main.switchTo(Main.AppScene.GAME_LOBBY));
+        btnTestBoard.setOnAction(e -> Main.switchTo(Main.AppScene.CHESSBOARD));
         
         HBox testBox = new HBox(20, btnTestLobby, btnTestBoard);
         testBox.setAlignment(Pos.CENTER);

@@ -6,159 +6,276 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.SynchronousQueue;
+import java.util.concurrent.atomic.AtomicReference;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import core.FENCode;
+import core.Side;
+import io.netty.util.internal.ConcurrentSet;
+import session.Session;
 
-/**
- * 待确认的 Session 请求
- * 在双方都准备好之前暂存创建信息
- */
+import static server.JsonHelpers.*;
+
 public class PendingSession {
 
-    // sessionId -> PendingSession
     private static final Map<UUID, PendingSession> pendingSessions = new ConcurrentHashMap<>();
-    // targetUsername -> Set<sessionId> (一个用户可以收到多个邀请)
-    private static final Map<String, Set<UUID>> invitationsToTarget = new ConcurrentHashMap<>();
-    // creatorId -> Set<sessionId> (一个用户可以发出多个邀请)
-    private static final Map<UUID, Set<UUID>> invitationsByCreator = new ConcurrentHashMap<>();
+    private static final Map<UUID, Set<PendingSession>> invitationsToTarget = new ConcurrentHashMap<>();
+    private static final Map<UUID, PendingSession> sessionByCreator = new ConcurrentHashMap<>();
+    private static final Map<UUID, PendingSession> sessionByTarget = new ConcurrentHashMap<>();
 
-    public final UUID sessionId;
-    public final UUID creatorId;
-    public final String creatorUsername;
-    public final String targetUsername;
-    public final boolean creatorIsRed;  // 创建者是否为红方
-    public final FENCode initialLayout;
-    public final boolean isTimed;
-    public final int durationPerSide;   // 每方时间（秒）
+    protected final UUID sessionId;
+    protected final UUID creatorId;
+    protected final String creatorUsername;
+    protected final Side creatorSide;
+    protected final FENCode initialLayout;
+    protected final boolean isTimed;
+    protected final int durationPerSide;   // 每方时间（秒）
+    protected final int durationPerMove;   // 每步时间（秒）
     
-    public boolean creatorReady = false;
-    public boolean targetReady = false;
-    public UUID targetId = null;
+    protected UUID targetId;
+    protected String targetUsername;
+    protected Set<UUID> invitedTargetIds;
 
-    public PendingSession(UUID creatorId, String creatorUsername, String targetUsername,
-                          boolean creatorIsRed, FENCode initialLayout, 
-                          boolean isTimed, int durationPerSide) {
+    protected boolean creatorReady = false;
+    protected boolean targetReady = false;
+
+    private PendingSession(UUID creatorId, String creatorUsername,
+                        Side creatorSide, FENCode initialLayout, 
+                        boolean isTimed, int durationPerSide, int durationPerMove) {
         this.sessionId = UUID.randomUUID();
         this.creatorId = creatorId;
         this.creatorUsername = creatorUsername;
-        this.targetUsername = targetUsername;
-        this.creatorIsRed = creatorIsRed;
+        this.targetId = null;
+        this.targetUsername = null;
+        this.creatorSide = creatorSide;
         this.initialLayout = initialLayout != null ? initialLayout : FENCode.INITIAL_CODE;
         this.isTimed = isTimed;
         this.durationPerSide = durationPerSide;
+        this.durationPerMove = durationPerMove;
+        this.invitedTargetIds = ConcurrentHashMap.newKeySet();
     }
 
-    public static PendingSession create(UUID creatorId, String creatorUsername, String targetUsername,
-                                        boolean creatorIsRed, FENCode initialLayout,
-                                        boolean isTimed, int durationPerSide) {
-        PendingSession pending = new PendingSession(
-            creatorId, creatorUsername, targetUsername,
-            creatorIsRed, initialLayout, isTimed, durationPerSide
-        );
-        
-        pendingSessions.put(pending.sessionId, pending);
-        
-        // 记录 target 收到的邀请
-        invitationsToTarget.computeIfAbsent(targetUsername, k -> ConcurrentHashMap.newKeySet())
-            .add(pending.sessionId);
-        
-        // 记录 creator 发出的邀请
-        invitationsByCreator.computeIfAbsent(creatorId, k -> ConcurrentHashMap.newKeySet())
-            .add(pending.sessionId);
-        
+    public static PendingSession create(UUID creatorId, String creatorUsername,
+                                        Side creatorSide, FENCode initialLayout,
+                                        boolean isTimed, int durationPerSide, int durationPerMove) {
+        PendingSession pending = sessionByCreator.get(creatorId);
+        if (pending != null) return null;
+        return sessionByCreator.put(creatorId, new PendingSession(creatorId, creatorUsername, creatorSide,
+                initialLayout, isTimed, durationPerSide, durationPerMove));
+    }
+
+    /* Operations */
+
+    public static PendingSession invite (UUID creatorId, UUID targetId, UUID sessionId) {
+        PendingSession pending = pendingSessions.get(sessionId);
+        if (pending == null) return null;
+        synchronized (pending) {
+            if (!pending.creatorId.equals(creatorId)) return null;
+            pending.invitedTargetIds.add(targetId);
+            invitationsToTarget.computeIfAbsent(targetId,
+                k -> ConcurrentHashMap.newKeySet()).add(pending);
+            return pending;
+        }
+    }
+
+    public static PendingSession decline (UUID targetId, UUID sessionId) {
+        PendingSession pending = pendingSessions.get(sessionId);
+        if (pending == null) return null;
+        synchronized (pending) {
+            pending.invitedTargetIds.remove(targetId);
+            var invitations = invitationsToTarget.get(targetId);
+            if (invitations != null)
+                invitations.remove (pending);
+        }
         return pending;
     }
+
+    public static List<PendingSession> join (UUID targetId, String targetUsername, UUID sessionId) {
+        if (sessionByTarget.containsKey(targetId)) return null;
+        PendingSession pending = pendingSessions.get(sessionId);
+        if (pending == null) return null;
+        synchronized (pending) {
+            if (pending.targetId != null) return null;
+            pending.targetId = targetId;
+            pending.targetUsername = targetUsername;
+
+            sessionByTarget.put(targetId, pending);
+            removeInvitationsFromList(pending);
+
+            var invitations = invitationsToTarget.remove(targetId);
+            var declined = new ArrayList<>(invitations == null ? List.of() : invitations);
+            for (PendingSession p : declined)
+                p.invitedTargetIds.remove(targetId);
+            return declined;
+        }
+    }
+    
+    public static PendingSession abandon(UUID creatorId, UUID sessionId) {
+        PendingSession pending = pendingSessions.get(sessionId);
+        if (pending == null) return null;
+        
+        synchronized (pending) {
+            if (!pending.creatorId.equals(creatorId)) return null;
+            pendingSessions.remove(sessionId);
+            sessionByCreator.remove(pending.creatorId);
+            if (pending.targetId != null) {
+                sessionByTarget.remove(pending.targetId);
+            }
+            removeInvitationsFromList(pending);
+            
+            return pending;
+        }
+    }
+
+    public static boolean quit (UUID targetId, UUID sessionId) {
+        PendingSession pending = pendingSessions.get(sessionId);
+        if (pending == null) return false;
+        synchronized (pending) {
+            if (!targetId.equals(pending.targetId)) return false;
+            pending.targetId = null;
+            pending.targetUsername = null;
+            pending.targetReady = false;
+        }
+        sessionByTarget.remove(targetId);
+        return true;
+    }
+
+    public static enum ReadyStatus {
+        BOTH_READY,
+        ONE_READY,
+        NONE_READY,
+        FAILURE
+    };
+
+    public static ReadyStatus setReady(UUID userId, UUID sessionId, boolean ready) {
+        PendingSession pending = pendingSessions.get(sessionId);
+        if (pending == null) return ReadyStatus.FAILURE;
+        synchronized (pending) {
+            if (userId.equals(pending.creatorId)) {
+                pending.creatorReady = ready;
+            } else if (userId.equals(pending.targetId)) {
+                pending.targetReady = ready;
+            } else return ReadyStatus.FAILURE;
+        }
+        int readyCount = (pending.creatorReady ? 1 : 0) + (pending.targetReady ? 1 : 0);
+        return switch (readyCount) {
+            case 2 -> ReadyStatus.BOTH_READY;
+            case 1 -> ReadyStatus.ONE_READY;
+            default -> ReadyStatus.NONE_READY;
+        };
+    }
+
+    public static Session start (UUID sessionId) throws Exception {
+        PendingSession pending = pendingSessions.remove(sessionId);
+        if (pending == null) return null;
+        synchronized (pending) {
+            if (pending.targetId != null)
+                sessionByTarget.remove(pending.targetId);
+            else return null; // where's the target?
+            sessionByCreator.remove(pending.creatorId);
+            removeInvitationsFromList(pending);
+
+            Session session = new Session(
+                pending.getRedPlayerId(),
+                pending.getBlackPlayerId(),
+                pending.initialLayout,
+                pending.isTimed,
+                pending.durationPerSide,
+                pending.durationPerMove
+            );
+            return session;
+        }
+    }
+
+    /* Queries */
 
     public static PendingSession get(UUID sessionId) {
         return pendingSessions.get(sessionId);
     }
-
-    /** 获取用户收到的所有邀请 */
-    public static List<PendingSession> findAllByTargetUsername(String username) {
-        Set<UUID> sessionIds = invitationsToTarget.get(username);
-        if (sessionIds == null || sessionIds.isEmpty()) {
-            return new ArrayList<>();
-        }
-        List<PendingSession> result = new ArrayList<>();
-        for (UUID id : sessionIds) {
-            PendingSession p = pendingSessions.get(id);
-            if (p != null) result.add(p);
-        }
-        return result;
+    public static List<PendingSession> findInvitationsByTargetId(UUID targetId) {
+        Set<PendingSession> sessions = invitationsToTarget.get(targetId);
+        return new ArrayList<>(sessions != null ? sessions : List.of());
+    }
+    public static PendingSession findByCreatorId(UUID creatorId) {
+        return sessionByCreator.get(creatorId);
+    }
+    public static PendingSession findByTargetId(UUID targetId) {
+        return sessionByTarget.get(targetId);
     }
 
-    /** 获取用户发出的所有邀请 */
-    public static List<PendingSession> findAllByCreatorId(UUID creatorId) {
-        Set<UUID> sessionIds = invitationsByCreator.get(creatorId);
-        if (sessionIds == null || sessionIds.isEmpty()) {
-            return new ArrayList<>();
-        }
-        List<PendingSession> result = new ArrayList<>();
-        for (UUID id : sessionIds) {
-            PendingSession p = pendingSessions.get(id);
-            if (p != null) result.add(p);
-        }
-        return result;
-    }
+    /* Getters */
 
-    /** 获取与用户相关的所有 pending sessions（包括发出和收到的） */
-    public static List<PendingSession> findAllByUser(UUID userId, String username) {
-        List<PendingSession> result = new ArrayList<>();
-        // 发出的邀请
-        result.addAll(findAllByCreatorId(userId));
-        // 收到的邀请
-        result.addAll(findAllByTargetUsername(username));
-        return result;
-    }
+    public UUID getSessionId() { return sessionId; }
+    public UUID getCreatorId() { return creatorId; }
+    public String getCreatorUsername() { return creatorUsername; }
+    public UUID getTargetId() { return targetId; }
+    public String getTargetUsername() { return targetUsername; }
+    public Set<UUID> getInvitedTargetIds() { return Set.copyOf(invitedTargetIds); }
+    public FENCode getInitialLayout() { return initialLayout; }
+    public boolean isTimed() { return isTimed; }
+    public int getDurationPerSide() { return durationPerSide; }
+    public int getDurationPerMove() { return durationPerMove; }
+    public Side getCreatorSide() { return creatorSide; }
+    public boolean isCreatorRed() { return creatorSide == Side.RED; }
+    public boolean isCreatorReady() { return creatorReady; }
+    public boolean isTargetReady() { return targetReady; }
 
-    public static void remove(UUID sessionId) {
-        PendingSession pending = pendingSessions.remove(sessionId);
-        if (pending != null) {
-            // 从 target 索引中移除
-            Set<UUID> targetSet = invitationsToTarget.get(pending.targetUsername);
-            if (targetSet != null) {
-                targetSet.remove(sessionId);
-                if (targetSet.isEmpty()) {
-                    invitationsToTarget.remove(pending.targetUsername);
-                }
-            }
-            // 从 creator 索引中移除
-            Set<UUID> creatorSet = invitationsByCreator.get(pending.creatorId);
-            if (creatorSet != null) {
-                creatorSet.remove(sessionId);
-                if (creatorSet.isEmpty()) {
-                    invitationsByCreator.remove(pending.creatorId);
+    /* Utils */
+
+    private static void removeInvitationsFromList (PendingSession pending) {
+        for (UUID targetId : pending.invitedTargetIds) {
+            var invitations = invitationsToTarget.get(targetId);
+            if (invitations == null) continue;
+            synchronized (invitations) {
+                invitations.remove(pending);
+                if (invitations.isEmpty()) {
+                    invitationsToTarget.remove(targetId);
                 }
             }
         }
-    }
-
-    /** 取消用户收到的所有邀请（除了指定的 exceptSessionId），返回被取消的邀请列表 */
-    public static List<PendingSession> cancelAllInvitesTo(String targetUsername, UUID exceptSessionId) {
-        List<PendingSession> cancelled = new ArrayList<>();
-        Set<UUID> sessionIds = invitationsToTarget.get(targetUsername);
-        if (sessionIds != null) {
-            for (UUID id : new ArrayList<>(sessionIds)) { // 复制以避免并发修改
-                if (!id.equals(exceptSessionId)) {
-                    PendingSession p = get(id);
-                    if (p != null) {
-                        cancelled.add(p);
-                        remove(id);
-                    }
-                }
-            }
-        }
-        return cancelled;
-    }
-
-    public boolean bothReady() {
-        return creatorReady && targetReady;
+        pending.invitedTargetIds.clear();
     }
 
     public UUID getRedPlayerId() {
-        return creatorIsRed ? creatorId : targetId;
+        return creatorSide == Side.RED ? creatorId : targetId;
+    }
+    public String getRedPlayerUsername() {
+        return creatorSide == Side.RED ? creatorUsername : targetUsername;
     }
     public UUID getBlackPlayerId() {
-        return creatorIsRed ? targetId : creatorId;
+        return creatorSide == Side.RED ? targetId : creatorId;
+    }
+    public String getBlackPlayerUsername() {
+        return creatorSide == Side.RED ? targetUsername : creatorUsername;
+    }
+
+    public ObjectNode toJsonNode () {
+        ObjectNode node = mapper.createObjectNode();
+        synchronized (this) {
+            node.put("session_id", sessionId.toString());
+            node.put("creator_id", creatorId.toString());
+            node.put("creator_username", creatorUsername);
+            node.put("creator_side", creatorSide.toString());
+            node.put("initial_layout", initialLayout.toString());
+            node.put("is_timed", isTimed);
+            node.put("duration_per_side", durationPerSide);
+            node.put("duration_per_move", durationPerMove);
+            if (targetId != null) {
+                node.put("target_id", targetId.toString());
+                node.put("target_username", targetUsername);
+            } else {
+                node.putNull("target_id");
+                node.putNull("target_username");
+            }
+            node.put("creator_ready", creatorReady);
+            node.put("target_ready", targetReady);
+        }
+        return node;
+    }
+    public String toJsonString () {
+        return toJsonNode().toString();
     }
 }

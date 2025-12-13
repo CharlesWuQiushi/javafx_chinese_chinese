@@ -45,13 +45,13 @@
                     </HBox>
                     <!-- 创建按钮 -->
                     <Button text="创建棋局" styleClass="create-game-btn" onAction="#handleCreateGame">
-                        <graphic><Label text="✨" style="-fx-text-fill:white;"/></graphic>
+                        <graphic><Label text="＋" style="-fx-text-fill:white;"/></graphic>
                     </Button>
                 </HBox>
 
-                <!-- 在线用户列表 -->
+                <!-- PendingSessions列表 -->
                 <ScrollPane fitToWidth="true" styleClass="custom-scroll" VBox.vgrow="ALWAYS">
-                    <VBox fx:id="onlineUserList" spacing="10" styleClass="list-container">
+                    <VBox fx:id="pendingSessionList" spacing="10" styleClass="list-container">
                         <!-- 动态填充 -->
                     </VBox>
                 </ScrollPane>

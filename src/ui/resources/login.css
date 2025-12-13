@@ -1,6 +1,6 @@
 /* ========== 全局重置与字体 ========== */
 .root {
-    -fx-font-family: "HarmonyOS Sans SC", "Microsoft YaHei", "SF Pro Display", "Segoe UI", sans-serif;
+    -fx-font-family: "Microsoft YaHei", "SF Pro Display", "Segoe UI", sans-serif;
     -fx-background-color: linear-gradient(135deg, #f0f4ff 0%, #e6f0ff 100%);
     -fx-background-radius: 0;
 }

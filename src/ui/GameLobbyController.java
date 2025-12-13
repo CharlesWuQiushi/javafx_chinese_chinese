@@ -14,6 +14,7 @@ import javafx.scene.control.*;
 import javafx.scene.layout.*;
 import javafx.scene.shape.Circle;
 import javafx.util.Duration;
+import server.HttpRequestHandler;
 
 import java.net.URL;
 import java.util.List;
@@ -28,7 +29,7 @@ public class GameLobbyController implements Initializable {
     @FXML private VBox viewLobby;
     @FXML private VBox viewHistory;
     
-    @FXML private VBox onlineUserList;  // 实际上是"未完成对局列表"
+    @FXML private VBox pendingSessionList;  // 未完成对局列表
     @FXML private VBox historyList;
     @FXML private VBox lobbyEmptyState;
     @FXML private VBox historyEmptyState;
@@ -54,13 +55,12 @@ public class GameLobbyController implements Initializable {
         setupToggleGroup();
         setupSearchDebounce();
         
-        // 加载未完成对局（从 TCP 连接状态获取）
+        // 注册到 ClientEventListener，以便接收状态更新通知
+        ClientEventListener.getInstance().setGameLobbyController(this);
+        
         loadPendingSessions();
-        
-        // 加载历史对局（从 HTTPS API 获取）
         loadHistorySessions();
-        
-        System.out.println("GameLobbyController 初始化完成");
+        System.out.println("[UI] GameLobbyController 初始化完成。");
     }
 
     private void setupToggleGroup() {
@@ -82,8 +82,6 @@ public class GameLobbyController implements Initializable {
             viewHistory.setVisible(!isLobby);
             viewHistory.setManaged(!isLobby);
         }
-        
-        // 切换到历史标签时刷新
         if (!isLobby) {
             loadHistorySessions();
         }
@@ -121,12 +119,9 @@ public class GameLobbyController implements Initializable {
      * 数据来源：TCP 连接的 ReconnectState
      */
     private void loadPendingSessions() {
-        if (onlineUserList == null) return;
-        
         // 从 ClientEventListener 获取缓存的状态
         ClientEventListener listener = ClientEventListener.getInstance();
         this.cachedReconnectState = listener.getCachedReconnectState();
-        
         displayPendingSessions();
     }
 
@@ -134,32 +129,29 @@ public class GameLobbyController implements Initializable {
      * 显示未完成的对局列表
      */
     private void displayPendingSessions() {
-        if (onlineUserList == null) return;
-        
-        onlineUserList.getChildren().clear();
-        
+        pendingSessionList.getChildren().clear();
         if (cachedReconnectState == null) {
             // 没有缓存的状态，显示空提示
-            updateEmptyState(onlineUserList, lobbyEmptyState);
+            updateEmptyState(pendingSessionList, lobbyEmptyState);
             return;
         }
-        
+
         // 1. 显示进行中的对局
         if (cachedReconnectState.hasOngoingSession() && cachedReconnectState.ongoingSession() != null) {
             TcpClient.OngoingSession ongoing = cachedReconnectState.ongoingSession();
             HBox item = createOngoingSessionItem(ongoing);
-            onlineUserList.getChildren().add(item);
+            pendingSessionList.getChildren().add(item);
         }
         
         // 2. 显示待处理的邀请
         if (cachedReconnectState.pendingSessions() != null) {
             for (TcpClient.PendingSessionInfo pending : cachedReconnectState.pendingSessions()) {
                 HBox item = createPendingSessionItem(pending);
-                onlineUserList.getChildren().add(item);
+                pendingSessionList.getChildren().add(item);
             }
         }
         
-        updateEmptyState(onlineUserList, lobbyEmptyState);
+        updateEmptyState(pendingSessionList, lobbyEmptyState);
     }
 
     /**
@@ -183,10 +175,7 @@ public class GameLobbyController implements Initializable {
         Task<HttpsClient.SessionsResult> task = new Task<>() {
             @Override
             protected HttpsClient.SessionsResult call() {
-                HttpsClient client = new HttpsClient(
-                    ServerConfig.getHost(), 
-                    ServerConfig.getHttpsPort()
-                );
+                HttpsClient client = Main.getHttpsClient();
                 return client.getSessions(opponent, start, end);
             }
         };
@@ -216,14 +205,10 @@ public class GameLobbyController implements Initializable {
     }
 
     private void displayHistorySessions(List<HttpsClient.SessionSummary> sessions) {
-        if (historyList == null) return;
-        
         historyList.getChildren().clear();
-        
         for (HttpsClient.SessionSummary session : sessions) {
             historyList.getChildren().add(createHistoryItemReal(session));
         }
-        
         updateEmptyState(historyList, historyEmptyState);
     }
 
@@ -324,7 +309,7 @@ public class GameLobbyController implements Initializable {
         item.setStyle("-fx-background-color: #fff3e0;"); // 橙色背景表示待处理
 
         Circle statusDot = new Circle(5);
-        statusDot.setStyle("-fx-fill: #ff9800;"); // 橙色
+        statusDot.setStyle("-fx-fill: #003cff;"); // 蓝色
 
         String opponentName = pending.isCreator() ? pending.targetUsername() : pending.creatorUsername();
         Label nameLabel = new Label("对手: " + opponentName);
@@ -341,7 +326,7 @@ public class GameLobbyController implements Initializable {
         }
         Label statusText = new Label(statusStr);
         statusText.getStyleClass().add("item-sub");
-        statusText.setStyle("-fx-text-fill: #ff9800;");
+        statusText.setStyle("-fx-text-fill: #003cff;");
 
         if (!pending.isCreator() && !pending.targetJoined()) {
             // 收到邀请，可以接受
@@ -358,7 +343,7 @@ public class GameLobbyController implements Initializable {
         } else {
             item.getChildren().addAll(statusDot, nameLabel, spacer, statusText);
         }
-        
+
         return item;
     }
 
@@ -370,7 +355,8 @@ public class GameLobbyController implements Initializable {
     private void continueOngoingSession(TcpClient.OngoingSession session) {
         // 直接进入棋盘界面，使用 session 信息初始化
         // 这里可以创建一个 GameStartInfo 并传递
-        Main.switchScene("/ui/resources/Chessboard.fxml", "中国象棋 - 继续对局");
+        shutdownExecutor();
+        Main.switchTo(Main.AppScene.CHESSBOARD, "中国象棋 - 继续对局");
     }
 
     private void acceptInvite(String sessionId) {
@@ -458,10 +444,7 @@ public class GameLobbyController implements Initializable {
         Task<HttpsClient.SessionDetailResult> task = new Task<>() {
             @Override
             protected HttpsClient.SessionDetailResult call() {
-                HttpsClient client = new HttpsClient(
-                    ServerConfig.getHost(), 
-                    ServerConfig.getHttpsPort()
-                );
+                HttpsClient client = Main.getHttpsClient();
                 return client.getSessionDetail(sessionId);
             }
         };
@@ -491,7 +474,15 @@ public class GameLobbyController implements Initializable {
     private void openChessboardInReplayMode(HttpsClient.SessionSummary session, 
                                             List<HttpsClient.ActionRecord> actions) {
         ChessboardController.setReplayMode(session, actions);
-        Main.switchScene("/ui/resources/Chessboard.fxml", "历史回放 - 只读模式");
+        shutdownExecutor();
+        Main.switchTo(Main.AppScene.CHESSBOARD, "历史回放 - 只读模式");
+    }
+
+    /**
+     * 关闭线程池，防止资源泄露
+     */
+    private void shutdownExecutor() {
+        executor.shutdownNow();
     }
 
     // ==================== 创建对局 ====================
@@ -561,11 +552,11 @@ public class GameLobbyController implements Initializable {
                 }
 
                 boolean isRed = rbRed.isSelected();
-                boolean isTimed = !cbTime.getValue().equals("无计时");
+                boolean isTimed = !cbTime.getValue().equals("不计时");
                 int duration = switch (cbTime.getValue()) {
-                    case "3分钟" -> 180;
-                    case "5分钟" -> 300;
-                    case "10分钟" -> 600;
+                    case "每方10分钟" -> 600;
+                    case "每方15分钟" -> 900;
+                    case "每方30分钟" -> 1800;
                     default -> 0;
                 };
 

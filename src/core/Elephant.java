@@ -8,7 +8,7 @@ public class Elephant extends Piece {
 		super('象', '相', 'e', 'E', 2, false);
     }
 	public static final Elephant $ = new Elephant();
-	
+
 	@Override
 	protected ArrayList<Location> legalDests(PieceOnBoard pob) {
 		ArrayList<Location> dests = new ArrayList<>();

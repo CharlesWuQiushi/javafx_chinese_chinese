@@ -22,6 +22,9 @@ public class ClientEventListener implements TcpEventListener {
     // 持有当前活跃的棋盘控制器，用于转发游戏内的事件（走棋、悔棋等）
     private ChessboardController chessboardController;
     
+    // 持有当前活跃的大厅控制器，用于刷新待处理对局列表
+    private GameLobbyController gameLobbyController;
+    
     // 新增：暂存 GameStartInfo，供 Controller 初始化后获取
     private TcpClient.GameStartInfo pendingGameStart;
 
@@ -37,6 +40,10 @@ public class ClientEventListener implements TcpEventListener {
 
     public void setChessboardController(ChessboardController controller) {
         this.chessboardController = controller;
+    }
+
+    public void setGameLobbyController(GameLobbyController controller) {
+        this.gameLobbyController = controller;
     }
 
     public TcpClient.GameStartInfo getPendingGameStart() {
@@ -87,11 +94,23 @@ public class ClientEventListener implements TcpEventListener {
             // 缓存状态（用于 GameLobby 显示未完成对局）
             this.cachedReconnectState = state;
             
+            // 通知 GameLobbyController 刷新列表
+            if (gameLobbyController != null) {
+                gameLobbyController.updateReconnectState(state);
+            }
+            
             if (state.hasOngoingSession()) {
                 // 如果有正在进行的对局，直接进入棋盘
-                Main.switchScene("/ui/resources/Chessboard.fxml", "中国象棋 - 对局恢复");
+                Main.switchTo(Main.AppScene.CHESSBOARD, "中国象棋 - 对局恢复");
                 Stage stage = Main.getPrimaryStage();
                 ModernDialog.showInfo(stage, "恢复对局", "检测到未完成的对局，已自动恢复。");
+            }
+
+            if (state.pendingSessionCount() > 0) {
+                Stage stage = Main.getPrimaryStage();
+                ModernDialog.showInfo(stage, "未完成对局", 
+                    "您有 " + state.pendingSessionCount() + " 个未完成的对局，已在游戏大厅显示。");
+                
             }
         });
     }
@@ -101,7 +120,7 @@ public class ClientEventListener implements TcpEventListener {
         Platform.runLater(() -> {
             Stage stage = Main.getPrimaryStage();
             ModernDialog.showError(stage, "下线通知", "您已被踢下线：\n" + reason);
-            Main.switchScene("/ui/resources/login.fxml", "用户登录");
+            Main.switchTo(Main.AppScene.WELCOME);
         });
     }
 
@@ -125,19 +144,45 @@ public class ClientEventListener implements TcpEventListener {
             boolean accept = ModernDialog.showConfirm(stage, "对局邀请", msg);
             if (accept) {
                 if (tcpClient != null) {
-                    tcpClient.joinSession(invite.sessionId()); // ✅ 修复：取消注释
+                    tcpClient.joinPending(invite.sessionId());
+                }
+            } else {
+                // 拒绝邀请
+                if (tcpClient != null) {
+                    tcpClient.declineInvitation(invite.sessionId());
                 }
             }
-            // 拒绝时不需要发送消息（服务器会超时处理）
         });
     }
 
     @Override
-    public void onSessionCreated(TcpClient.SessionCreated session) {
+    public void onPendingCreated(String sessionId, String fenCode, boolean isRed, boolean isTimed, int durationPerSide, int durationPerMove) {
         Platform.runLater(() -> {
             Stage stage = Main.getPrimaryStage();
-            ModernDialog.showInfo(stage, "对局创建", "对局创建成功，等待 " + session.targetUsername() + " 加入...");
-            // 可选：切换到等待界面
+            String mode = isTimed ? "计时赛 (" + (durationPerSide/60) + "分钟)" : "不计时";
+            String side = isRed ? "红方（先手）" : "黑方（后手）";
+            ModernDialog.showInfo(stage, "对局创建", 
+                "对局创建成功！\n模式: " + mode + "\n您执: " + side + "\n等待邀请玩家加入...");
+            // 可选：更新大厅界面显示待处理对局
+            if (gameLobbyController != null) {
+                gameLobbyController.refreshPendingSessions();
+            }
+        });
+    }
+
+    @Override
+    public void onInviteSent(String sessionId, String targetUsername) {
+        Platform.runLater(() -> {
+            Stage stage = Main.getPrimaryStage();
+            ModernDialog.showInfo(stage, "邀请已发送", "已向 " + targetUsername + " 发送对局邀请，等待对方响应...");
+        });
+    }
+
+    @Override
+    public void onInvitationDeclined(String sessionId, String declinedByUsername) {
+        Platform.runLater(() -> {
+            Stage stage = Main.getPrimaryStage();
+            ModernDialog.showInfo(stage, "邀请被拒绝", declinedByUsername + " 拒绝了您的对局邀请。");
         });
     }
 
@@ -146,6 +191,10 @@ public class ClientEventListener implements TcpEventListener {
         Platform.runLater(() -> {
             Stage stage = Main.getPrimaryStage();
             ModernDialog.showInfo(stage, "对局取消", "对局已取消：" + message);
+            // 更新大厅界面
+            if (gameLobbyController != null) {
+                gameLobbyController.refreshPendingSessions();
+            }
         });
     }
 
@@ -166,6 +215,18 @@ public class ClientEventListener implements TcpEventListener {
     }
 
     @Override
+    public void onPlayerQuit(String sessionId, String username) {
+        Platform.runLater(() -> {
+            Stage stage = Main.getPrimaryStage();
+            ModernDialog.showInfo(stage, "玩家退出", "玩家 " + username + " 已退出对局。");
+            // 更新大厅界面
+            if (gameLobbyController != null) {
+                gameLobbyController.refreshPendingSessions();
+            }
+        });
+    }
+
+    @Override
     public void onPlayerReady(String sessionId, String username) {
         Platform.runLater(() -> {
             System.out.println("玩家 " + username + " 已准备");
@@ -176,13 +237,20 @@ public class ClientEventListener implements TcpEventListener {
     }
 
     @Override
+    public void onPlayerUnready(String sessionId, String username) {
+        Platform.runLater(() -> {
+            System.out.println("玩家 " + username + " 取消准备");
+        });
+    }
+
+    @Override
     public void onGameStart(TcpClient.GameStartInfo info) {
         Platform.runLater(() -> {
             // 暂存信息
             this.pendingGameStart = info;
             
             // 切换到棋盘界面
-            Main.switchScene("/ui/resources/Chessboard.fxml", "中国象棋 - 对局中");
+            Main.switchTo(Main.AppScene.CHESSBOARD);
             
             // 注意：切换场景后 chessboardController 会在 initialize() 中重新注册
             // Controller 的 initialize() 应检查 pendingGameStart 并初始化

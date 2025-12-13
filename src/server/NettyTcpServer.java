@@ -30,9 +30,10 @@ public class NettyTcpServer {
         // 确保数据库已初始化
         try {
             DatabaseManager.initialize();
+            assert (DatabaseManager.testConnection());
         } catch (Exception e) {
-            System.err.println("Failed to initialize database: " + e.getMessage());
-            System.err.println("TCP server not started.");
+            System.err.println("[TCP] ERROR: Failed to initialize database: " + e.getMessage());
+            System.err.println("[TCP] ERROR: TCP server not started.");
             return;
         }
         SelfSignedCertificate ssc = new SelfSignedCertificate();
@@ -63,23 +64,9 @@ public class NettyTcpServer {
 
             ChannelFuture f = b.bind(port).sync();
             serverChannel = f.channel();
-            
-            System.out.println("===========================================");
-            System.out.println("  Secure TCP Server started on port " + port);
-            System.out.println("  TLS/SSL encryption enabled");
-            System.out.println("===========================================");
-            System.out.println("Available commands:");
-            System.out.println("  Phase 1 (Session Setup):");
-            System.out.println("    - CREATE_SESSION");
-            System.out.println("    - JOIN_SESSION");
-            System.out.println("    - READY");
-            System.out.println("  Phase 2 (Gameplay):");
-            System.out.println("    - MOVE");
-            System.out.println("    - UNDO");
-            System.out.println("    - DRAW_REQUEST");
-            System.out.println("    - DRAW_REPLY");
-            System.out.println("    - RESIGN");
-            System.out.println("===========================================");
+
+            System.out.println("[TCP] Secure TCP Server started on port " + port);
+            System.out.println("[TCP] TLS/SSL encryption enabled");
 
             f.channel().closeFuture().sync();
         } finally {
@@ -88,11 +75,11 @@ public class NettyTcpServer {
     }
 
     public void shutdown() {
-        System.out.println("Shutting down TCP server...");
+        System.out.println("[TCP] Shutting down TCP server...");
         if (serverChannel != null) {
             serverChannel.close();
         }
-        
+
         // 在每个 EventLoop 线程中关闭数据库连接
         if (workerGroup != null) {
             workerGroup.forEach(eventLoop -> {
@@ -105,7 +92,7 @@ public class NettyTcpServer {
         }
         // 清理连接注册表
         ConnectionRegistry.clear();
-        System.out.println("TCP server shutdown complete.");
+        System.out.println("[TCP] TCP server shutdown complete.");
     }
 
     public static void main(String[] args) throws Exception {

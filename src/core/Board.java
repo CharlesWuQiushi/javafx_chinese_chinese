@@ -1,10 +1,6 @@
 package core;
 
 import java.util.ArrayList;
-import java.util.List;
-import java.util.Objects;
-
-import session.Session;
 
 public class Board {
     final public static int WIDTH = 9;
@@ -16,13 +12,7 @@ public class Board {
     final public static int PIECES_PER_SIDE = 16;
 
     // 使用 FENCode 中已经初始化好的常量，避免循环依赖
-    public static FENCode INITIAL_CODE;
-    
-    static {
-        // 在 Board 的静态块中引用 FENCode.INITIAL_CODE
-        // 此时 FENCode 的静态初始化已经完成（因为 FENCode 不依赖 Board 的静态字段）
-        INITIAL_CODE = FENCode.INITIAL_CODE;
-    }
+    public static FENCode INITIAL_CODE = FENCode.INITIAL_CODE;
 
     protected PieceOnBoard[][] board;
     protected PieceOnBoard[] redOnBoards, blackOnBoards;
@@ -105,7 +95,9 @@ public class Board {
         }
         return locs;
     }
-
+    public FENCode getFENCode () {
+        return code;
+    }
 
     public static boolean inBounds (Location loc) {
         return loc.x >= 0 && loc.x < WIDTH && loc.y >= 0 && loc.y < HEIGHT;

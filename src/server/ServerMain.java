@@ -38,53 +38,32 @@ public class ServerMain {
         this.startHttps = startHttps;
         this.startTcp = startTcp;
     }
-    
-    /**
-     * 启动服务器
-     */
+
     public void start() {
         printBanner();
         
-        // Step 1: 初始化数据库（必须成功）
         System.out.println("[MAIN] Initializing database...");
         try {
             DatabaseManager.initialize();
-            System.out.println("[MAIN] ✓ Database initialized successfully");
+            System.out.println("[MAIN] INFO: Database initialized successfully");
+            assert (DatabaseManager.testConnection());
+            System.out.println("[MAIN] INFO: Database connection test passed");
         } catch (Exception e) {
-            System.err.println("[MAIN] ✗ Failed to initialize database: " + e.getMessage());
+            System.err.println("[MAIN] ERROR: Failed to initialize or connect to database: " + e.getMessage());
             e.printStackTrace();
             System.exit(1);
         }
-        
-        // Step 2: 测试数据库连接
-        try {
-            if (DatabaseManager.testConnection()) {
-                System.out.println("[MAIN] ✓ Database connection test passed");
-            } else {
-                System.err.println("[MAIN] ✗ Database connection test failed");
-                System.exit(1);
-            }
-        } catch (Exception e) {
-            System.err.println("[MAIN] ✗ Database connection test error: " + e.getMessage());
-            System.exit(1);
-        }
-        
-        // Step 3: 注册 shutdown hook
+
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
-            System.out.println("\n[MAIN] Shutdown signal received...");
+            System.out.println("\n[MAIN] INFO: Shutdown signal received...");
             shutdown();
         }));
-        
-        // Step 4: 启动服务器
+
         int serverCount = (startHttps ? 1 : 0) + (startTcp ? 1 : 0);
-        if (serverCount == 0) {
-            System.err.println("[MAIN] No servers to start!");
-            return;
-        }
-        
+
         serverExecutor = Executors.newFixedThreadPool(serverCount);
         CountDownLatch startupLatch = new CountDownLatch(serverCount);
-        
+
         if (startHttps) {
             httpsServer = new NettyHttpsServer(httpsPort);
             serverExecutor.submit(() -> {
@@ -110,7 +89,7 @@ public class ServerMain {
                 }
             });
         }
-        
+
         // 等待服务器线程启动
         try {
             startupLatch.await();
@@ -118,8 +97,6 @@ public class ServerMain {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
-        
-        printStartupSummary();
         
         // 保持主线程运行
         try {
@@ -151,47 +128,18 @@ public class ServerMain {
         
         // 关闭数据库连接
         DatabaseManager.shutdown();
-        System.out.println("[MAIN] Database connections closed");
-        
+        System.out.println("[MAIN] Database connections closed.");
         System.out.println("[MAIN] All services stopped. Goodbye!");
     }
     
     private void printBanner() {
         System.out.println("""
-            ╔════════════════════════════════════════════════════════════╗
-            ║                                                            ║
-            ║     ♜  Chinese Chess Game Server  ♜                       ║
-            ║                                                            ║
-            ║     象  棋  游  戏  服  务  器                              ║
-            ║                                                            ║
-            ╚════════════════════════════════════════════════════════════╝
+            ╔══════════════════════════════════════╗
+            ║     Chinese Chess Game Server        ║
+            ╚══════════════════════════════════════╝
             """);
     }
-    
-    private void printStartupSummary() {
-        System.out.println("\n══════════════════════════════════════════════════════════════");
-        System.out.println("  Server Startup Summary");
-        System.out.println("══════════════════════════════════════════════════════════════");
-        
-        if (startHttps) {
-            System.out.println("  HTTPS Server: https://localhost:" + httpsPort);
-            System.out.println("    - POST /register  (User registration)");
-            System.out.println("    - POST /login     (User authentication)");
-            System.out.println("    - POST /sessions  (List sessions)");
-            System.out.println("    - POST /session   (Get session details)");
-        }
-        
-        if (startTcp) {
-            System.out.println("  TCP Server:   tcp://localhost:" + tcpPort + " (TLS)");
-            System.out.println("    - CREATE_SESSION, JOIN_SESSION, READY");
-            System.out.println("    - MOVE, UNDO, DRAW_REQUEST, DRAW_REPLY, RESIGN");
-        }
-        
-        System.out.println("══════════════════════════════════════════════════════════════");
-        System.out.println("  Press Ctrl+C to stop the server");
-        System.out.println("══════════════════════════════════════════════════════════════\n");
-    }
-    
+
     public static void main(String[] args) {
         int httpsPort = DEFAULT_HTTPS_PORT;
         int tcpPort = DEFAULT_TCP_PORT;
@@ -225,7 +173,7 @@ public class ServerMain {
                 }
             }
         }
-        
+
         new ServerMain(httpsPort, tcpPort, startHttps, startTcp).start();
     }
     
@@ -244,7 +192,7 @@ public class ServerMain {
             
             Examples:
               java server.ServerMain
-              java server.ServerMain --https-port 443 --tcp-port 8000
+              java server.ServerMain --https-port 8443 --tcp-port 9000
               java server.ServerMain --tcp-only
             """);
     }

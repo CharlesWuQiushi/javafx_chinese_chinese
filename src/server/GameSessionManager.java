@@ -8,19 +8,16 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.locks.ReentrantLock;
 
 public class GameSessionManager {
-    
+
     private static final Map<UUID, Session> activeSessions = new ConcurrentHashMap<>();
-    // userId -> sessionId 映射，快速查找用户参与的进行中对局
     private static final Map<UUID, UUID> userToSession = new ConcurrentHashMap<>();
-    
-    // 保护 register/remove 操作的原子性
+
     private static final ReentrantLock lock = new ReentrantLock();
 
     public static void registerSession(Session session) {
         lock.lock();
         try {
             activeSessions.put(session.getSessionID(), session);
-            // 记录双方玩家的 session 映射
             userToSession.put(session.getRedPlayerID(), session.getSessionID());
             userToSession.put(session.getBlackPlayerID(), session.getSessionID());
         } finally {
@@ -57,10 +54,7 @@ public class GameSessionManager {
     /** 获取用户当前参与的进行中对局（如果有） */
     public static Session getSessionByUser(UUID userId) {
         UUID sessionId = userToSession.get(userId);
-        if (sessionId != null) {
-            return activeSessions.get(sessionId);
-        }
-        return null;
+        return (sessionId != null) ? activeSessions.get(sessionId) : null;
     }
 
     /** 检查用户是否在进行中的对局 */

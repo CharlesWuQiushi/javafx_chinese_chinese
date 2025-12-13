@@ -1,5 +1,8 @@
 package core;
 
+import static server.JsonHelpers.*;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+
 public class MoveOnBoardNotated extends MoveOnBoard {
 	public final String notationChn, notationEng;
 
@@ -151,5 +154,18 @@ public class MoveOnBoardNotated extends MoveOnBoard {
 	}
 	public String toString (boolean isChn) {
 		return isChn ? notationChn : notationEng;
+	}
+
+	public ObjectNode toJsonNode () {
+		var node = mapper.createObjectNode ();
+		node.put ("piece_type", this.piece.getPieceTypeName());
+		node.put ("from_x", from.x);
+		node.put ("from_y", from.y);
+		node.put ("to_x", to.x);
+		node.put ("to_y", to.y);
+		node.put ("notation_chn", notationChn);
+		node.put ("notation_eng", notationEng);
+		node.put ("verdict", verdict.name());
+		return node;
 	}
 }

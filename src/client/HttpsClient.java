@@ -20,7 +20,7 @@ import java.util.UUID;
  * 用于与服务器进行 HTTPS 通信（注册、登录、查询对局等）
  * 使用 Java 25 现代特性：sealed interface、record、模式匹配
  */
-public class HttpsClient {
+public class HttpsClient implements AutoCloseable {
 
     private static final ObjectMapper mapper = new ObjectMapper();
     private final HttpClient httpClient;
@@ -375,6 +375,11 @@ public class HttpsClient {
         return currentUser != null ? currentUser.token() : null;
     }
 
+    @Override
+    public void close() {
+        logout();
+    }
+
     // ==================== 内部方法 ====================
 
     private JsonNode postRequest(String endpoint, ObjectNode body) throws Exception {
@@ -459,56 +464,57 @@ public class HttpsClient {
     // ==================== 测试入口 ====================
 
     public static void main(String[] args) {
-        var client = new HttpsClient();
+        try (var client = new HttpsClient()) {
         
-        // 测试注册
-        System.out.println("=== Testing Register ===");
-        var regResult = client.register("testuser", "Test123!");
-        System.out.println(regResult);
+            // 测试注册
+            System.out.println("=== Testing Register ===");
+            var regResult = client.register("testuser", "Test123!");
+            System.out.println(regResult);
         
-        // 测试登录
-        System.out.println("\n=== Testing Login ===");
-        var loginResult = client.login("testuser", "Test123!");
-        System.out.println(loginResult);
+            // 测试登录
+            System.out.println("\n=== Testing Login ===");
+            var loginResult = client.login("testuser", "Test123!");
+            System.out.println(loginResult);
         
-        // 使用模式匹配处理结果
-        if (loginResult instanceof LoginResult.Success success) {
-            System.out.println("Token: " + success.token());
+            // 使用模式匹配处理结果
+            if (loginResult instanceof LoginResult.Success success) {
+                System.out.println("Token: " + success.token());
             
-            // 测试查询对局列表
-            System.out.println("\n=== Testing Get Sessions ===");
-            var sessionsResult = client.getSessions();
-            System.out.println(sessionsResult);
+                // 测试查询对局列表
+                System.out.println("\n=== Testing Get Sessions ===");
+                var sessionsResult = client.getSessions();
+                System.out.println(sessionsResult);
             
-            if (sessionsResult instanceof SessionsResult.Success sessionsSuccess 
-                && !sessionsSuccess.sessions().isEmpty()) {
+                if (sessionsResult instanceof SessionsResult.Success sessionsSuccess 
+                    && !sessionsSuccess.sessions().isEmpty()) {
                 
-                var firstSession = sessionsSuccess.sessions().getFirst();
+                    var firstSession = sessionsSuccess.sessions().getFirst();
                 
-                // 测试查询对局详情
-                System.out.println("\n=== Testing Get Session Detail ===");
-                var detailResult = client.getSessionDetail(firstSession.sessionId());
-                System.out.println(detailResult);
+                    // 测试查询对局详情
+                    System.out.println("\n=== Testing Get Session Detail ===");
+                    var detailResult = client.getSessionDetail(firstSession.sessionId());
+                    System.out.println(detailResult);
                 
-                if (detailResult instanceof SessionDetailResult.Success detailSuccess) {
-                    System.out.println("Actions:");
-                    for (var action : detailSuccess.actions()) {
-                        // 使用模式匹配处理不同类型的 Action
-                        switch (action) {
-                            case ActionRecord.Init init -> 
-                                System.out.println("  INIT: fenCode=" + init.fenCode());
-                            case ActionRecord.Move move -> 
-                                System.out.println("  MOVE: " + move.notationChn());
-                            case ActionRecord.DrawReply reply -> 
-                                System.out.println("  DRAW_REPLY: accepted=" + reply.accepted());
-                            case ActionRecord.Other other -> 
-                                System.out.println("  " + other.actionType());
+                    if (detailResult instanceof SessionDetailResult.Success detailSuccess) {
+                        System.out.println("Actions:");
+                        for (var action : detailSuccess.actions()) {
+                            // 使用模式匹配处理不同类型的 Action
+                            switch (action) {
+                                case ActionRecord.Init init -> 
+                                    System.out.println("  INIT: fenCode=" + init.fenCode());
+                                case ActionRecord.Move move -> 
+                                    System.out.println("  MOVE: " + move.notationChn());
+                                case ActionRecord.DrawReply reply -> 
+                                    System.out.println("  DRAW_REPLY: accepted=" + reply.accepted());
+                                case ActionRecord.Other other -> 
+                                    System.out.println("  " + other.actionType());
+                            }
                         }
                     }
                 }
+            } else if (loginResult instanceof LoginResult.Failure failure) {
+                System.err.println("Login failed: " + failure.error());
             }
-        } else if (loginResult instanceof LoginResult.Failure failure) {
-            System.err.println("Login failed: " + failure.error());
         }
     }
 }

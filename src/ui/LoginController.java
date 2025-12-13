@@ -17,6 +17,7 @@ import java.util.ResourceBundle;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
+@Deprecated
 public class LoginController implements Initializable {
 
     @FXML private TextField usernameField;
@@ -85,11 +86,11 @@ public class LoginController implements Initializable {
         return new Task<>() {
             @Override
             protected LoginResult call() throws Exception {
-                HttpsClient httpsClient = new HttpsClient(ServerConfig.getHost(), ServerConfig.getHttpsPort());
+                HttpsClient httpsClient = Main.getHttpsClient();
                 var result = httpsClient.login(username, password);
                 
                 if (result instanceof HttpsClient.LoginResult.Success success) {
-                    return new LoginResult(true, success.token(), success.userId());
+                    return new LoginResult(true, success.token (), success.userId());
                 } else if (result instanceof HttpsClient.LoginResult.Failure failure) {
                     return new LoginResult(false, failure.error(), null);
                 } else {
@@ -107,26 +108,25 @@ public class LoginController implements Initializable {
             } catch (Exception e) {
                 System.err.println("Invalid UUID format: " + result.userId);
             }
-            
+
             String token = result.token();
             ClientUser user = new ClientUser(uuid, username, token);
             Main.setCurrentUser(user);
-            
+
             try {
                 ClientEventListener listener = ClientEventListener.getInstance();
                 TcpClient tcpClient = new TcpClient(ServerConfig.getHost(), ServerConfig.getTcpPort(), listener);
                 listener.setTcpClient(tcpClient);
                 tcpClient.connect(token);
                 Main.setTcpClient(tcpClient);
-                
             } catch (Exception e) {
-                showErrorAlert("登录成功但连接游戏服务器失败: " + e.getMessage());
+                showErrorAlert("登录成功；连接游戏服务器失败：" + e.getMessage());
                 disableUI(false);
                 return;
             }
 
-            Main.switchScene("/ui/resources/GameLobby.fxml", "中国象棋 - 游戏大厅");
-            
+            shutdownExecutor();
+            Main.switchTo(Main.AppScene.GAME_LOBBY);
         } else {
             disableUI(false);
             showErrorAlert("登录失败: " + result.message);
@@ -134,11 +134,20 @@ public class LoginController implements Initializable {
     }
 
     private void handleGuestLogin() {
+        // TODO: 游客模式。
         showInfoAlert("游客模式暂未开放");
     }
 
     private void handleBack() {
-        Main.showWelcome();
+        shutdownExecutor();
+        Main.switchTo(Main.AppScene.WELCOME);
+    }
+
+    /**
+     * 关闭线程池，防止资源泄露
+     */
+    private void shutdownExecutor() {
+        executorService.shutdownNow();
     }
 
     private void showError(Label label, String message) {

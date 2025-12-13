@@ -190,8 +190,8 @@ public class ChessboardController implements Initializable {
             ? new FENCode(fenCode) 
             : Board.INITIAL_CODE;
         
-        // 创建 Session
-        this.session = new Session(redPlayerId, blackPlayerId, fen, false, 0);
+        // 创建 Session（最后一个参数是每步限时，0 表示不限时）
+        this.session = new Session(redPlayerId, blackPlayerId, fen, false, 0, 0);
         
         // 切换到网络客户端
         this.gameClient = new NetworkGameClient();
@@ -496,7 +496,7 @@ public class ChessboardController implements Initializable {
     }
 
     private void checkSpecialVerdict(MoveOnBoardNotated move) {
-        Verdict verdict = move.getVerdict();
+        Verdict verdict = move.verdict;
 
         switch (verdict) {
             case CHECK -> showInfo("将军！");
@@ -912,7 +912,7 @@ public class ChessboardController implements Initializable {
 
     @FXML
     private void onBackToLobby() {
-        Main.switchScene("/ui/resources/GameLobby.fxml", "中国象棋 - 游戏大厅");
+        Main.switchTo(Main.AppScene.GAME_LOBBY);
     }
 
     private void updateReplayNavState() {
@@ -981,7 +981,7 @@ public class ChessboardController implements Initializable {
 
     private void handleGameEnd() {
         disableAllButtons();
-        Main.switchScene("/ui/resources/GameLobby.fxml", "中国象棋 - 游戏大厅");
+        Main.switchTo(Main.AppScene.GAME_LOBBY);
     }
 
     private void disableAllButtons() {

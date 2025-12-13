@@ -18,12 +18,19 @@ public class ConnectionRegistry {
 
     public static void registerUser(UUID userId, Channel channel) {
         Channel oldChannel = userChannels.put(userId, channel);
-        // 只有当是不同的 Channel 时才踢掉旧连接（防止同一连接重复注册时踢掉自己）
+        channelUsers.put(channel, userId);
         if (oldChannel != null && oldChannel != channel && oldChannel.isActive()) {
             sendMessage(oldChannel, "{\"type\": \"KICKED\", \"reason\": \"logged in from another location\"}");
+            channelUsers.remove(oldChannel);
+            UUID sessionId = channelSessions.remove(oldChannel);
+            if (sessionId != null) {
+                ChannelGroup group = sessionChannels.get(sessionId);
+                if (group != null) {
+                    group.remove(oldChannel);
+                }
+            }
             oldChannel.close();
         }
-        channelUsers.put(channel, userId);
     }
 
     public static void unregisterUser(Channel channel) {
@@ -70,9 +77,8 @@ public class ConnectionRegistry {
     }
 
     public static void sendMessage(Channel channel, String message) {
-        if (channel != null && channel.isActive()) {
+        if (channel != null && channel.isActive())
             channel.writeAndFlush(message + "\n");
-        }
     }
 
     public static Channel getUserChannel(UUID userId) {

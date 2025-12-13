@@ -45,15 +45,15 @@ public class UserRepository {
     }
 
     public static User findByUsername(String username) throws SQLException {
-        return findByCredit("username", username);
+        return username == null ? null : findByCredit("username", username);
     }
 
     public static User findById(UUID userId) throws SQLException {
-        return findByCredit("user_id", userId);
+        return userId == null ? null : findByCredit("user_id", userId);
     }
 
     public static User findByToken(String token) throws SQLException {
-        return findByCredit("token", token);
+        return token == null ? null : findByCredit("token", token);
     }
 
     public static void updateToken(UUID userId, String token) throws SQLException {
