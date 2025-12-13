@@ -147,8 +147,9 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
             sendError(ctx, "USER_NOT_FOUND", "Target user not found: " + targetUsername);
             return;
         }
-        if (isUserInOngoingSession(targetUser.getUserID())) {
-            sendError(ctx, "INVITATION_FAILED", "Target user is already in an ongoing session.");
+        if (isUserInOngoingSession(targetUser.getUserID())
+            || isUserInPendingSession(targetUser.getUserID())) {
+            sendError(ctx, "INVITATION_FAILED", "Target user is already in an ongoing/pending session.");
             return;
         }
 

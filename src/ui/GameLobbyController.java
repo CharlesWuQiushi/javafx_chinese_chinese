@@ -450,8 +450,9 @@ public class GameLobbyController implements Initializable, LobbyStateManager.Sta
                 tcpClient.joinPending(join.sessionId());
             }
             case SessionCardAction.Decline decline -> {
-                // 目前 TCP 协议没有拒绝邀请的命令，可以忽略邀请
-                ModernDialog.showInfo(Main.getPrimaryStage(), "提示", "已忽略该邀请");
+                tcpClient.declineInvitation(decline.sessionId());
+                // 本地状态更新将由 ServerEvent.InvitationDeclined (或类似确认) 触发
+                // 但为了即时反馈，也可以先移除
                 stateManager.onInvitationRemoved(decline.sessionId());
             }
             case SessionCardAction.Invite invite -> {

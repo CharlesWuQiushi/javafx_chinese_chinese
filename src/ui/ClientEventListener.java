@@ -138,7 +138,7 @@ public class ClientEventListener implements TcpClient.EventHandler {
     }
     
     private void onPlayerQuit(PlayerQuit e) {
-        stateManager.onPlayerQuit(e.sessionId());
+        stateManager.onPlayerQuit(e.sessionId(), e.userId());
         showInfo("玩家退出", e.username() + " 已退出对局");
     }
     

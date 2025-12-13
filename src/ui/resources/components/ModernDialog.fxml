@@ -4,12 +4,6 @@
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
 
-<!--
-    通用现代对话框模板
-    - 使用 AtlantaFX 样式类保持风格一致
-    - 支持 info / warning / error / confirm 多种类型
-    - Controller 动态配置标题、消息、按钮
--->
 <VBox xmlns="http://javafx.com/javafx/25"
       xmlns:fx="http://javafx.com/fxml/1"
       fx:id="root"

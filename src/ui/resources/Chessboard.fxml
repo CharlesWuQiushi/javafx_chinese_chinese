@@ -3,7 +3,6 @@
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
-<?import javafx.scene.image.ImageView?>
 
 <VBox xmlns="http://javafx.com/javafx/25"
       xmlns:fx="http://javafx.com/fxml/1"
@@ -15,10 +14,9 @@
     </padding>
 
     <HBox spacing="20" HBox.hgrow="ALWAYS">
-        <!-- 棋盘区域 -->
-        <AnchorPane fx:id="boardPane" styleClass="board-container">
-            <ImageView fx:id="boardBackground" fitWidth="600" fitHeight="700" preserveRatio="true"/>
-        </AnchorPane>
+        <!-- 棋盘容器（GamePane 将在代码中动态添加） -->
+        <StackPane fx:id="boardContainer" styleClass="board-container" 
+                   minWidth="600" minHeight="700" maxWidth="600" maxHeight="700"/>
 
         <!-- 历史状态栏 -->
         <VBox fx:id="historyContainer" spacing="10" styleClass="history-container">

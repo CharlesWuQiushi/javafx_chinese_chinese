@@ -218,12 +218,21 @@ public final class LobbyStateManager {
     /**
      * 玩家退出了 Pending Session
      */
-    public void onPlayerQuit(String sessionId) {
+    public void onPlayerQuit(String sessionId, String userId) {
         LobbyState old = getState();
         PendingSessionInfo pending = old.pendingSession();
         if (pending == null || !Objects.equals(pending.sessionId(), sessionId)) return;
 
-        // 清除 target
+        String myId = ui.Main.getCurrentUser() != null ? ui.Main.getCurrentUser().id().toString() : "";
+
+        // 如果是我退出了，清除 pendingSession
+        if (Objects.equals(userId, myId)) {
+            LobbyState newState = new LobbyState(null, old.ongoingSession(), old.invitations());
+            publish(newState, ChangeReason.PENDING_UPDATED);
+            return;
+        }
+
+        // 如果是对方退出了（我是创建者），清除 target，并取消准备状态
         PendingSessionInfo updated = new PendingSessionInfo(
             pending.sessionId(),
             pending.creatorId(),
@@ -234,7 +243,7 @@ public final class LobbyStateManager {
             pending.isTimed(),
             pending.durationPerSide(),
             pending.durationPerMove(),
-            pending.creatorReady(),
+            false, // 对方退出，我也取消准备
             false
         );
         LobbyState newState = new LobbyState(updated, old.ongoingSession(), old.invitations());

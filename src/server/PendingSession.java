@@ -141,6 +141,7 @@ public class PendingSession {
             pending.targetId = null;
             pending.targetUsername = null;
             pending.targetReady = false;
+            pending.creatorReady = false;
         }
         sessionByTarget.remove(targetId);
         return true;
