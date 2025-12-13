@@ -376,6 +376,7 @@ public class TcpClient implements AutoCloseable {
             while (connected.get() && (line = reader.readLine()) != null) {
                 lastMessageTime.set(System.currentTimeMillis());
                 try {
+                    System.out.println("[TCP] Received:\n" + line);
                     handleMessage(mapper.readTree(line));
                 } catch (Exception e) {
                     emit(new RequestError("PARSE_ERROR", "Failed to parse: " + e.getMessage()));

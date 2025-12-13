@@ -93,16 +93,27 @@ public class GamePaneController {
         pieceLayer.setPickOnBounds(false);
         pieceLayer.setAlignment(Pos.CENTER);
 
-    // 让棋子层大小跟随棋盘画布（由硬性比例容器保证 9:10）
-    pieceLayer.prefWidthProperty().bind(boardCanvas.widthProperty());
-    pieceLayer.prefHeightProperty().bind(boardCanvas.heightProperty());
-    pieceLayer.maxWidthProperty().bind(boardCanvas.widthProperty());
-    pieceLayer.maxHeightProperty().bind(boardCanvas.heightProperty());
+        // 让棋子层大小跟随 **背景图的实际显示尺寸**（而非容器尺寸）
+        // ImageView 在 preserveRatio=true 时，boundsInParent 反映真实渲染区域
+        pieceLayer.prefWidthProperty().bind(
+            javafx.beans.binding.Bindings.createDoubleBinding(
+                () -> boardBackground.getBoundsInParent().getWidth(),
+                boardBackground.boundsInParentProperty()
+            )
+        );
+        pieceLayer.prefHeightProperty().bind(
+            javafx.beans.binding.Bindings.createDoubleBinding(
+                () -> boardBackground.getBoundsInParent().getHeight(),
+                boardBackground.boundsInParentProperty()
+            )
+        );
+        pieceLayer.maxWidthProperty().bind(pieceLayer.prefWidthProperty());
+        pieceLayer.maxHeightProperty().bind(pieceLayer.prefHeightProperty());
 
-    pieceLayerClip = new Rectangle();
-    pieceLayerClip.widthProperty().bind(pieceLayer.widthProperty());
-    pieceLayerClip.heightProperty().bind(pieceLayer.heightProperty());
-    pieceLayer.setClip(pieceLayerClip);
+        pieceLayerClip = new Rectangle();
+        pieceLayerClip.widthProperty().bind(pieceLayer.widthProperty());
+        pieceLayerClip.heightProperty().bind(pieceLayer.heightProperty());
+        pieceLayer.setClip(pieceLayerClip);
 
         // 10 行 x 9 列
         for (int c = 0; c < Board.WIDTH; c++) {
@@ -247,8 +258,8 @@ public class GamePaneController {
 
         boolean red = pos.getSide().name().equals("RED");
         String filename = red
-            ? ("" + Character.toUpperCase(key) + ".png")
-            : ("" + Character.toLowerCase(key) + ".png");
+            ? ("" + Character.toLowerCase(key) + Character.toLowerCase(key) + ".png")
+            : ("" + Character.toUpperCase(key) + ".png");
 
         try {
             return new Image(PIECE_IMAGE_BASE + filename);

@@ -1,6 +1,7 @@
 package ui.components;
 
 import javafx.beans.InvalidationListener;
+import javafx.collections.ObservableList;
 import javafx.scene.Node;
 import javafx.scene.layout.Region;
 import javafx.beans.DefaultProperty;
@@ -18,10 +19,10 @@ import javafx.beans.DefaultProperty;
 @DefaultProperty("children")
 public class AspectRatioPane extends Region {
 
-    private double ratio = 1.0; // width / height
+    private double ratio = 0.9; // width / height, 默认 9:10 (棋盘比例)
 
     public AspectRatioPane() {
-        this(1.0);
+        this(0.9);
     }
 
     public AspectRatioPane(double ratio) {
@@ -30,6 +31,14 @@ public class AspectRatioPane extends Region {
         InvalidationListener l = obs -> requestLayout();
         widthProperty().addListener(l);
         heightProperty().addListener(l);
+    }
+
+    /**
+     * 覆写为 public，使 FXML 可以通过 @DefaultProperty("children") 添加子节点。
+     */
+    @Override
+    public ObservableList<Node> getChildren() {
+        return super.getChildren();
     }
 
     public double getRatio() {

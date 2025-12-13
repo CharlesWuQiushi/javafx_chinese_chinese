@@ -9,8 +9,8 @@ import javafx.application.Platform;
  * <p>
  * 职责：
  * 1. 实现 TcpClient.EventHandler 接收服务器推送事件
- * 2. 桥接 TcpClient 与 UI 控制器（ChessboardController, GameLobbyController）
- * 3. 缓存重连状态供 UI 层查询
+ * 2. 通过 LobbyStateManager 维护本地状态
+ * 3. 桥接 TcpClient 与 UI 控制器（ChessboardController, GameLobbyController）
  * <p>
  * 使用 Java 25 现代特性：pattern matching switch
  */
@@ -23,9 +23,11 @@ public class ClientEventListener implements TcpClient.EventHandler {
     private ChessboardController chessboardController;
     private GameLobbyController gameLobbyController;
     
-    // 状态缓存
-    private GameSessionInfo pendingGameStart;   // 待初始化的对局信息
-    private ReconnectState cachedReconnectState;
+    // 状态管理器
+    private final LobbyStateManager stateManager = LobbyStateManager.getInstance();
+    
+    // 待初始化的对局信息（用于切换到 Chessboard 时传递）
+    private GameSessionInfo pendingGameStart;
     
     private ClientEventListener() {}
     
@@ -40,7 +42,6 @@ public class ClientEventListener implements TcpClient.EventHandler {
     public TcpClient getTcpClient() { return tcpClient; }
     public GameSessionInfo getPendingGameStart() { return pendingGameStart; }
     public void clearPendingGameStart() { pendingGameStart = null; }
-    public ReconnectState getCachedReconnectState() { return cachedReconnectState; }
     
     // ==================== 事件处理 ====================
     
@@ -54,7 +55,11 @@ public class ClientEventListener implements TcpClient.EventHandler {
             // === 连接事件 ===
             case Connected e -> log("Connected: " + e.message());
             case Authenticated e -> onAuthenticated(e.state());
-            case Kicked e -> { showError("连接断开", e.reason()); Main.switchTo(Main.AppScene.WELCOME); }
+            case Kicked e -> { 
+                stateManager.clear();
+                showError("连接断开", e.reason()); 
+                Main.switchTo(Main.AppScene.WELCOME); 
+            }
             case Disconnected e -> showError("连接断开", e.reason());
             case RequestError e -> showError("错误 [" + e.code() + "]", e.message());
             case Pong e -> {} // 忽略心跳响应
@@ -63,7 +68,10 @@ public class ClientEventListener implements TcpClient.EventHandler {
             case SessionCreated e -> onSessionCreated(e.session());
             case SessionInvite e -> onSessionInvite(e.session());
             case InviteSent e -> showInfo("邀请已发送", "已邀请 " + e.targetUsername());
-            case InvitationDeclined e -> showInfo("邀请被拒绝", e.declinedBy() + " 拒绝了邀请");
+            case InvitationDeclined e -> {
+                showInfo("邀请被拒绝", e.declinedBy() + " 拒绝了邀请");
+                // 邀请被拒绝不影响本地状态（对方拒绝的是我发的邀请）
+            }
             case InvitationAutoDeclined e -> log("邀请自动拒绝: " + e.reason());
             case PlayerJoined e -> onPlayerJoined(e);
             case PlayerQuit e -> onPlayerQuit(e);
@@ -76,9 +84,12 @@ public class ClientEventListener implements TcpClient.EventHandler {
             case Undo e -> { if (chessboardController != null) chessboardController.handleRemoteUndo(e); }
             case DrawRequest e -> onDrawRequest(e.sessionId());
             case DrawReply e -> showInfo("和棋回复", e.accepted() ? "对方接受和棋" : "对方拒绝和棋");
-            case Resign e -> { showInfo("认输", e.message()); if (chessboardController != null) chessboardController.onGameEnded(); }
-            case GameEnd e -> { showInfo("对局结束", e.result()); if (chessboardController != null) chessboardController.onGameEnded(); }
-            case GameState e -> { if (chessboardController != null) chessboardController.syncGameState(e.session()); }
+            case Resign e -> { 
+                showInfo("认输", e.message()); 
+                if (chessboardController != null) chessboardController.onGameEnded(); 
+            }
+            case GameEnd e -> onGameEnd(e);
+            case GameState e -> onGameState(e.session());
 
             default -> log("未知事件: " + event.getClass().getName());
         }
@@ -87,8 +98,8 @@ public class ClientEventListener implements TcpClient.EventHandler {
     // ==================== 事件处理方法 ====================
     
     private void onAuthenticated(ReconnectState state) {
-        this.cachedReconnectState = state;
-        if (gameLobbyController != null) gameLobbyController.updateReconnectState(state);
+        // 用 ReconnectState 初始化本地状态
+        stateManager.initFromReconnectState(state);
         
         if (state.hasOngoingSession()) {
             // 有进行中的对局，直接恢复
@@ -103,44 +114,73 @@ public class ClientEventListener implements TcpClient.EventHandler {
     }
     
     private void onSessionCreated(PendingSessionInfo session) {
+        stateManager.onSessionCreated(session);
         showInfo("对局已创建", "您执 " + (session.creatorSide().equals("RED") ? "红" : "黑") + " 方");
-        if (gameLobbyController != null) gameLobbyController.onPendingSessionCreated(session);
+        
+        // 通知 GameLobbyController（用于发送待处理邀请）
+        if (gameLobbyController != null) {
+            gameLobbyController.onPendingSessionCreated(session);
+        }
     }
     
     private void onSessionInvite(PendingSessionInfo session) {
+        stateManager.onInvitationReceived(session);
+        
         boolean accept = ModernDialog.showConfirm(Main.getPrimaryStage(), 
             "收到对局邀请", 
             session.creatorUsername() + " 邀请您对弈\n是否接受？");
         
         if (tcpClient != null) {
-            if (accept) tcpClient.joinPending(session.sessionId());
-            else tcpClient.declineInvitation(session.sessionId());
+            if (accept) {
+                tcpClient.joinPending(session.sessionId());
+            } else {
+                tcpClient.declineInvitation(session.sessionId());
+                stateManager.onInvitationRemoved(session.sessionId());
+            }
         }
     }
     
     private void onPlayerJoined(PlayerJoined e) {
+        stateManager.onPlayerJoined(e.sessionId(), e.userId(), e.username());
         showInfo("玩家加入", e.username() + " 已加入对局");
-        if (gameLobbyController != null) gameLobbyController.onPlayerJoined(e.sessionId(), e.username());
     }
     
     private void onPlayerQuit(PlayerQuit e) {
+        stateManager.onPlayerQuit(e.sessionId());
         showInfo("玩家退出", e.username() + " 已退出对局");
-        if (gameLobbyController != null) gameLobbyController.onPlayerQuit(e.sessionId());
     }
     
     private void onPlayerReady(PlayerReady e) {
-        if (gameLobbyController != null) gameLobbyController.onPlayerReadyChanged(e.sessionId(), e.userId(), e.ready());
+        stateManager.onPlayerReady(e.sessionId(), e.userId(), e.ready());
     }
     
     private void onSessionCancelled(SessionCancelled e) {
+        stateManager.onSessionCancelled(e.sessionId());
         showInfo("对局已取消", e.message());
-        if (gameLobbyController != null) gameLobbyController.onSessionCancelled(e.sessionId());
     }
     
     private void onGameStart(GameSessionInfo session, String message) {
+        stateManager.onGameStart(session);
         pendingGameStart = session;
         Main.switchTo(Main.AppScene.CHESSBOARD);
-        if (message != null && !message.isEmpty()) showInfo("对局开始", message);
+        if (message != null && !message.isEmpty()) {
+            showInfo("对局开始", message);
+        }
+    }
+    
+    private void onGameEnd(GameEnd e) {
+        stateManager.onGameEnd(e.sessionId());
+        showInfo("对局结束", e.result());
+        if (chessboardController != null) {
+            chessboardController.onGameEnded();
+        }
+    }
+    
+    private void onGameState(GameSessionInfo session) {
+        stateManager.onGameStateSync(session);
+        if (chessboardController != null) {
+            chessboardController.syncGameState(session);
+        }
     }
     
     private void onDrawRequest(String sessionId) {

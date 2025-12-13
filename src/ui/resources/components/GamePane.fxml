@@ -14,9 +14,9 @@
 
     <!-- 中央：棋盘预览 + 操作条 -->
     <center>
-        <VBox spacing="8">
+        <VBox spacing="8" VBox.vgrow="ALWAYS">
             <!-- 预览区：硬性 9:10（宽:高）比例；内部提供 boardCanvas 叠加背景图与棋子层 -->
-            <AspectRatioPane fx:id="boardPreviewPane" VBox.vgrow="ALWAYS">
+            <AspectRatioPane fx:id="boardPreviewPane">
                 <StackPane fx:id="boardCanvas">
                     <ImageView fx:id="boardBackground"/>
                 </StackPane>

@@ -16,6 +16,7 @@
         <Insets top="10" right="12" bottom="10" left="12"/>
     </padding>
 
+    <!-- 左侧：标题、副标题、元信息 -->
     <VBox spacing="4" HBox.hgrow="ALWAYS">
         <Label fx:id="titleLabel" text="Title" styleClass="text-bold"/>
         <Label fx:id="subtitleLabel" text="Subtitle" styleClass="text-small,text-muted" wrapText="true"/>
@@ -26,9 +27,10 @@
         </HBox>
     </VBox>
 
-    <VBox spacing="6" alignment="CENTER_RIGHT">
+    <!-- 右侧：状态 + 动态按钮区 -->
+    <VBox spacing="6" alignment="CENTER_RIGHT" minWidth="100">
         <Label fx:id="statusLabel" text="" styleClass="text-small,text-muted"/>
-        <Button fx:id="primaryActionButton" text="Action" onAction="#onPrimaryAction"/>
+        <FlowPane fx:id="actionPane" hgap="6" vgap="4" alignment="CENTER_RIGHT"/>
     </VBox>
 
 </HBox>

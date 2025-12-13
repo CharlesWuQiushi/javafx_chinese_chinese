@@ -63,8 +63,11 @@ public class PendingSession {
                                         boolean isTimed, int durationPerSide, int durationPerMove) {
         PendingSession pending = sessionByCreator.get(creatorId);
         if (pending != null) return null;
-        return sessionByCreator.put(creatorId, new PendingSession(creatorId, creatorUsername, creatorSide,
-                initialLayout, isTimed, durationPerSide, durationPerMove));
+        pending = new PendingSession(creatorId, creatorUsername, creatorSide,
+                initialLayout, isTimed, durationPerSide, durationPerMove);
+        sessionByCreator.put(creatorId, pending);
+        pendingSessions.put(pending.sessionId, pending);
+        return pending;
     }
 
     /* Operations */

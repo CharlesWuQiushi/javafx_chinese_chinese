@@ -86,9 +86,17 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
     private boolean isUserInOngoingSession(UUID userId) {
         return GameSessionManager.getSessionByUser(userId) != null;
     }
+    private boolean isUserInPendingSession(UUID userId) {
+        return PendingSession.findByCreatorId(userId) != null
+            || PendingSession.findByTargetId(userId) != null;
+    }
+    private boolean hasUserAcceptedInvitation(UUID userId) {
+        return PendingSession.findByTargetId(userId) != null;
+    }
 
     private void handleCreate(ChannelHandlerContext ctx, JsonNode params, User user) throws Exception {
-        if (isUserInOngoingSession(user.getUserID())) {
+        if (isUserInOngoingSession(user.getUserID())
+            || isUserInPendingSession(user.getUserID())) {
             sendError(ctx, "CREATE_PENDING_FAILED", "You are already in an ongoing session.");
             return;
         }
@@ -126,8 +134,9 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
     }
 
     private void handleInvite(ChannelHandlerContext ctx, JsonNode json, User user) throws Exception {
-        if (isUserInOngoingSession(user.getUserID())) {
-            sendError(ctx, "INVITATION_FAILED", "You are already in an ongoing session.");
+        if (isUserInOngoingSession(user.getUserID())
+            || hasUserAcceptedInvitation (user.getUserID())) {
+            sendError(ctx, "INVITATION_FAILED", "You are already in an ongoing or pending session.");
             return;
         }
 
@@ -167,8 +176,9 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
     }
 
     private void handleJoin(ChannelHandlerContext ctx, JsonNode json, User user) throws Exception {
-        if (isUserInOngoingSession(user.getUserID())) {
-            sendError(ctx, "JOIN_FAILED", "You are already in an ongoing session.");
+        if (isUserInOngoingSession(user.getUserID())
+            || hasUserAcceptedInvitation(user.getUserID())) {
+            sendError(ctx, "JOIN_FAILED", "You are already in an ongoing or pending session.");
             return;
         }
 
