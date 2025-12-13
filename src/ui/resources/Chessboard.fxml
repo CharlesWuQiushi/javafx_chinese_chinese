@@ -31,31 +31,21 @@
                 <Label text="黑方" minWidth="90" styleClass="header-cell"/>
             </HBox>
             
-            <!-- 回放导航按钮（仅回放模式显示） -->
-            <HBox fx:id="replayNavButtons" spacing="10" alignment="CENTER" 
-                  visible="false" managed="false" styleClass="replay-nav">
-                <Button fx:id="btnFirst" text="⏮" styleClass="nav-button" onAction="#onReplayFirst"/>
-                <Button fx:id="btnPrev" text="◀" styleClass="nav-button" onAction="#onReplayPrev"/>
-                <Label fx:id="replayProgress" text="0 / 0" styleClass="replay-progress"/>
-                <Button fx:id="btnNext" text="▶" styleClass="nav-button" onAction="#onReplayNext"/>
-                <Button fx:id="btnLast" text="⏭" styleClass="nav-button" onAction="#onReplayLast"/>
-            </HBox>
-            
             <!-- 历史记录列表 - 注意 fx:id="historyRows" -->
             <ScrollPane fx:id="historyScrollPane" fitToWidth="true" VBox.vgrow="ALWAYS" styleClass="history-scroll">
                 <VBox fx:id="historyRows" spacing="5" styleClass="history-rows"/>
             </ScrollPane>
             
-            <!-- 工具按钮（联机模式） -->
+            <!-- 工具按钮（网络模式） -->
             <HBox fx:id="toolButtonsContainer" spacing="15" alignment="CENTER" styleClass="tool-buttons">
                 <Button fx:id="undoButton" text="悔棋" styleClass="tool-button"/>
                 <Button fx:id="drawButton" text="求和" styleClass="tool-button"/>
                 <Button fx:id="resignButton" text="认输" styleClass="tool-button"/>
             </HBox>
             
-            <!-- 返回按钮（回放模式） -->
+            <!-- 返回大厅按钮 -->
             <Button fx:id="btnBackToLobby" text="返回大厅" styleClass="back-button"
-                    visible="false" managed="false" onAction="#onBackToLobby"/>
+                    onAction="#onBackToLobby"/>
         </VBox>
     </HBox>
 </VBox>

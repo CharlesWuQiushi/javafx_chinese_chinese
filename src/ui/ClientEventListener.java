@@ -126,18 +126,10 @@ public class ClientEventListener implements TcpClient.EventHandler {
     private void onSessionInvite(PendingSessionInfo session) {
         stateManager.onInvitationReceived(session);
         
-        boolean accept = ModernDialog.showConfirm(Main.getPrimaryStage(), 
+        // 只显示提示，用户通过新对局卡片接受/拒绝
+        ModernDialog.showInfo(Main.getPrimaryStage(), 
             "收到对局邀请", 
-            session.creatorUsername() + " 邀请您对弈\n是否接受？");
-        
-        if (tcpClient != null) {
-            if (accept) {
-                tcpClient.joinPending(session.sessionId());
-            } else {
-                tcpClient.declineInvitation(session.sessionId());
-                stateManager.onInvitationRemoved(session.sessionId());
-            }
-        }
+            session.creatorUsername() + " 邀请您对弈\n请在「新对局」页签中查看");
     }
     
     private void onPlayerJoined(PlayerJoined e) {

@@ -31,6 +31,8 @@ public record SessionCardModel(
     // 准备状态（仅 PENDING_JOINED 阶段使用）
     boolean myReady,
     boolean opponentReady,
+    // 身份信息
+    boolean isCreator,
     // 额外上下文
     String opponentName
 ) {
@@ -74,6 +76,7 @@ public record SessionCardModel(
             session.durationPerSide(),
             session.durationPerMove(),
             false, false,
+            true,  // ongoing 对局 isCreator 不重要
             opponentId
         );
     }
@@ -126,6 +129,7 @@ public record SessionCardModel(
             pending.durationPerMove(),
             myReady,
             opponentReady,
+            isCreator,
             pending.targetUsername()
         );
     }
@@ -147,6 +151,7 @@ public record SessionCardModel(
             invitation.durationPerSide(),
             invitation.durationPerMove(),
             false, false,
+            false,  // 邀请者不是创建者
             invitation.creatorUsername()
         );
     }
@@ -167,6 +172,7 @@ public record SessionCardModel(
             status,
             false, 0, 0,
             false, false,
+            true,  // 历史对局 isCreator 不重要
             opponent
         );
     }

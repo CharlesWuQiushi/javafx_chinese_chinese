@@ -465,6 +465,9 @@ public class GameLobbyController implements Initializable, LobbyStateManager.Sta
             case SessionCardAction.Abandon abandon -> {
                 tcpClient.abandonPending(abandon.sessionId());
             }
+            case SessionCardAction.Quit quit -> {
+                tcpClient.quitPending(quit.sessionId());
+            }
             case SessionCardAction.Ready ready -> {
                 // currentlyReady 表示当前状态，点击后切换到相反状态
                 tcpClient.setReady(ready.sessionId(), !ready.currentlyReady());

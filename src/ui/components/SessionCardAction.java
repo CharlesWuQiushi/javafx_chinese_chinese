@@ -40,9 +40,16 @@ public sealed interface SessionCardAction {
         @Override public String styleClass() { return "accent"; }
     }
 
-    /** 取消/放弃对局 */
+    /** 取消/放弃对局（创建者使用） */
     record Abandon(String sessionId) implements SessionCardAction {
         @Override public String text() { return "取消"; }
+        @Override public String styleClass() { return "danger"; }
+        @Override public boolean secondary() { return true; }
+    }
+
+    /** 退出对局（加入者使用） */
+    record Quit(String sessionId) implements SessionCardAction {
+        @Override public String text() { return "退出"; }
         @Override public String styleClass() { return "danger"; }
         @Override public boolean secondary() { return true; }
     }
@@ -92,7 +99,12 @@ public sealed interface SessionCardAction {
             }
             case PENDING_JOINED -> {
                 actions.add(new Ready(model.sessionId(), model.myReady()));
-                actions.add(new Abandon(model.sessionId()));
+                // 创建者使用 Abandon，加入者使用 Quit
+                if (model.isCreator()) {
+                    actions.add(new Abandon(model.sessionId()));
+                } else {
+                    actions.add(new Quit(model.sessionId()));
+                }
             }
             case INVITATION -> {
                 actions.add(new Join(model.sessionId()));

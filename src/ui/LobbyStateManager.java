@@ -147,29 +147,72 @@ public final class LobbyStateManager {
 
     /**
      * 玩家加入了 Pending Session
+     * 
+     * <p>两种情况：
+     * <ol>
+     *   <li>我是创建者，对方加入 -> 更新 pendingSession 的 target 信息</li>
+     *   <li>我是加入者（从 invitations 加入）-> 将 invitation 移到 pendingSession</li>
+     * </ol>
      */
     public void onPlayerJoined(String sessionId, String targetId, String targetUsername) {
         LobbyState old = getState();
         PendingSessionInfo pending = old.pendingSession();
-        if (pending == null || !Objects.equals(pending.sessionId(), sessionId)) return;
-
-        // 创建更新后的 pending（target 已加入）
-        PendingSessionInfo updated = new PendingSessionInfo(
-            pending.sessionId(),
-            pending.creatorId(),
-            pending.creatorUsername(),
-            pending.creatorSide(),
-            targetId,
-            targetUsername,
-            pending.fenCode(),
-            pending.isTimed(),
-            pending.durationPerSide(),
-            pending.durationPerMove(),
-            pending.creatorReady(),
-            false  // target 刚加入，未准备
-        );
-        LobbyState newState = new LobbyState(updated, old.ongoingSession(), old.invitations());
-        publish(newState, ChangeReason.PENDING_UPDATED);
+        
+        // 情况1：我是创建者，对方加入
+        if (pending != null && Objects.equals(pending.sessionId(), sessionId)) {
+            PendingSessionInfo updated = new PendingSessionInfo(
+                pending.sessionId(),
+                pending.creatorId(),
+                pending.creatorUsername(),
+                pending.creatorSide(),
+                targetId,
+                targetUsername,
+                pending.fenCode(),
+                pending.isTimed(),
+                pending.durationPerSide(),
+                pending.durationPerMove(),
+                pending.creatorReady(),
+                false  // target 刚加入，未准备
+            );
+            LobbyState newState = new LobbyState(updated, old.ongoingSession(), old.invitations());
+            publish(newState, ChangeReason.PENDING_UPDATED);
+            return;
+        }
+        
+        // 情况2：我是加入者，从 invitations 移到 pendingSession
+        String myId = ui.Main.getCurrentUser() != null ? ui.Main.getCurrentUser().id().toString() : "";
+        if (Objects.equals(myId, targetId)) {
+            // 找到对应的 invitation
+            PendingSessionInfo invitation = old.invitations().stream()
+                .filter(inv -> Objects.equals(inv.sessionId(), sessionId))
+                .findFirst()
+                .orElse(null);
+            
+            if (invitation != null) {
+                // 创建已加入的 pending session
+                PendingSessionInfo joinedPending = new PendingSessionInfo(
+                    invitation.sessionId(),
+                    invitation.creatorId(),
+                    invitation.creatorUsername(),
+                    invitation.creatorSide(),
+                    targetId,
+                    targetUsername,
+                    invitation.fenCode(),
+                    invitation.isTimed(),
+                    invitation.durationPerSide(),
+                    invitation.durationPerMove(),
+                    invitation.creatorReady(),
+                    false  // 我刚加入，未准备
+                );
+                
+                // 从 invitations 移除
+                List<PendingSessionInfo> newInvitations = new ArrayList<>(old.invitations());
+                newInvitations.removeIf(inv -> Objects.equals(inv.sessionId(), sessionId));
+                
+                LobbyState newState = new LobbyState(joinedPending, old.ongoingSession(), List.copyOf(newInvitations));
+                publish(newState, ChangeReason.PENDING_UPDATED);
+            }
+        }
     }
 
     /**

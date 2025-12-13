@@ -4,33 +4,34 @@
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
 
-<HBox xmlns="http://javafx.com/javafx/25"
+<VBox xmlns="http://javafx.com/javafx/25"
       xmlns:fx="http://javafx.com/fxml/1"
       fx:controller="ui.components.SessionCardController"
       fx:id="root"
-      spacing="12"
-      alignment="CENTER_LEFT"
+      spacing="8"
       styleClass="session-card">
 
     <padding>
         <Insets top="10" right="12" bottom="10" left="12"/>
     </padding>
 
-    <!-- 左侧：标题、副标题、元信息 -->
-    <VBox spacing="4" HBox.hgrow="ALWAYS">
-        <Label fx:id="titleLabel" text="Title" styleClass="text-bold"/>
-        <Label fx:id="subtitleLabel" text="Subtitle" styleClass="text-small,text-muted" wrapText="true"/>
-        <HBox spacing="10">
-            <Label fx:id="metaLeftLabel" text="meta left" styleClass="text-small,text-subtle"/>
-            <Region HBox.hgrow="ALWAYS"/>
-            <Label fx:id="metaRightLabel" text="meta right" styleClass="text-small,text-subtle"/>
-        </HBox>
-    </VBox>
-
-    <!-- 右侧：状态 + 动态按钮区 -->
-    <VBox spacing="6" alignment="CENTER_RIGHT" minWidth="100">
+    <!-- 顶部：标题 + 状态 -->
+    <HBox spacing="8" alignment="CENTER_LEFT">
+        <Label fx:id="titleLabel" text="Title" styleClass="text-bold" HBox.hgrow="ALWAYS"/>
         <Label fx:id="statusLabel" text="" styleClass="text-small,text-muted"/>
-        <FlowPane fx:id="actionPane" hgap="6" vgap="4" alignment="CENTER_RIGHT"/>
-    </VBox>
+    </HBox>
 
-</HBox>
+    <!-- 中间：副标题 -->
+    <Label fx:id="subtitleLabel" text="Subtitle" styleClass="text-small,text-muted" wrapText="true" maxWidth="Infinity"/>
+
+    <!-- 元信息行 -->
+    <HBox spacing="10">
+        <Label fx:id="metaLeftLabel" text="" styleClass="text-small,text-subtle"/>
+        <Region HBox.hgrow="ALWAYS"/>
+        <Label fx:id="metaRightLabel" text="" styleClass="text-small,text-subtle"/>
+    </HBox>
+
+    <!-- 底部：动态按钮区 -->
+    <FlowPane fx:id="actionPane" hgap="8" vgap="6" alignment="CENTER_LEFT"/>
+
+</VBox>
