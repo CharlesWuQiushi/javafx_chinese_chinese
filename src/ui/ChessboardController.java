@@ -169,7 +169,7 @@ public class ChessboardController implements Initializable {
         }
     }
 
-    public void initNetworkGame(TcpClient.GameStartInfo info, TcpClient client) {
+    public void initNetworkGame(TcpClient.GameSessionInfo info, TcpClient client) {
         this.currentSessionId = info.sessionId();
         this.tcpClient = client;
         this.isNetworkMode = true;
@@ -190,8 +190,9 @@ public class ChessboardController implements Initializable {
             ? new FENCode(fenCode) 
             : Board.INITIAL_CODE;
         
-        // 创建 Session（最后一个参数是每步限时，0 表示不限时）
-        this.session = new Session(redPlayerId, blackPlayerId, fen, false, 0, 0);
+        // 创建 Session
+        this.session = new Session(redPlayerId, blackPlayerId, fen, 
+            info.isTimed(), info.durationPerSide(), info.durationPerMove());
         
         // 切换到网络客户端
         this.gameClient = new NetworkGameClient();
@@ -208,13 +209,14 @@ public class ChessboardController implements Initializable {
         }
     }
 
-    public void handleRemoteMove(TcpClient.MoveInfo move) {
+    public void handleRemoteMove(TcpClient.Move move) {
         Platform.runLater(() -> {
             if (session == null) return;
             
             // 根据服务器返回的坐标获取棋子
-            Location from = new Location(move.fromX(), move.fromY());
-            Location to = new Location(move.toX(), move.toY());
+            var m = move.move();
+            Location from = new Location(m.fromX(), m.fromY());
+            Location to = new Location(m.toX(), m.toY());
             
             PieceOnBoard pob = session.getBoard().at(from);
             if (pob != null) {
@@ -247,7 +249,7 @@ public class ChessboardController implements Initializable {
         }
     }
 
-    public void handleRemoteUndo(TcpClient.UndoInfo undo) {
+    public void handleRemoteUndo(TcpClient.Undo undo) {
         Platform.runLater(() -> {
             if (session == null) return;
             
@@ -256,9 +258,6 @@ public class ChessboardController implements Initializable {
             if (fenCode != null && !fenCode.isEmpty()) {
                 FENCode fen = new FENCode(fenCode);
                 fen.decodeToBoard(session.getBoard());
-                
-                // 同步历史记录（移除最后一步）
-                // 注意：这需要 Session 提供相应方法
             }
             
             refreshBoardFromModel();
@@ -267,10 +266,19 @@ public class ChessboardController implements Initializable {
         });
     }
 
-    public void syncGameState(TcpClient.GameStateInfo state) {
+    public void syncGameState(TcpClient.GameSessionInfo state) {
         Platform.runLater(() -> {
             this.currentSessionId = state.sessionId();
+            
+            // 如果有 fenCode，同步棋盘状态
+            String fenCode = state.fenCode();
+            if (fenCode != null && !fenCode.isEmpty() && session != null) {
+                FENCode fen = new FENCode(fenCode);
+                fen.decodeToBoard(session.getBoard());
+            }
+            
             refreshBoardFromModel();
+            refreshHistoryFromModel();
         });
     }
 
@@ -1069,7 +1077,7 @@ public class ChessboardController implements Initializable {
         @Override
         public void sendDrawRequest() {
             if (tcpClient != null) {
-                tcpClient.drawRequest(currentSessionId);
+                tcpClient.requestDraw(currentSessionId);
             }
         }
 
@@ -1154,7 +1162,7 @@ public class ChessboardController implements Initializable {
      */
     private void initLocalDemoMode() {
         // 创建本地 Session，使用初始棋盘布局
-        this.session = new Session(null, null, Board.INITIAL_CODE, false, 0);
+        this.session = new Session(null, null, Board.INITIAL_CODE, false, 0, 0);
         this.isNetworkMode = false;
         this.gameClient = new LocalGameClient();
         
