@@ -14,7 +14,7 @@ public class ServerConfig {
     private static final int LOCAL_TCP_PORT = 9000;
     
     // 真实服务器（后端提供的 IPv6 地址）
-    private static final String REMOTE_HOST = "[2001:da8:201d:1108::fc5e]";
+    private static final String REMOTE_HOST = "2001:da8:201d:1108::fc5e";
     private static final int REMOTE_HTTPS_PORT = 8443;  // 需要跟后端确认
     private static final int REMOTE_TCP_PORT = 9000;
     
