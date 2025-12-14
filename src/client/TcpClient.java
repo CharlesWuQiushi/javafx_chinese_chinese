@@ -157,7 +157,7 @@ public class TcpClient implements AutoCloseable {
     private final int port;
     private final EventHandler handler;
     
-    private SSLSocket socket;
+    private java.net.Socket socket;
     private BufferedReader reader;
     private BufferedWriter writer;
     
@@ -596,7 +596,12 @@ public class TcpClient implements AutoCloseable {
 
     // ==================== SSL 工具 ====================
 
-    private SSLSocket createTrustAllSocket(String host, int port) throws Exception {
+    private java.net.Socket createTrustAllSocket(String host, int port) throws Exception {
+        if (ServerConfig.USE_PLAINTEXT) {
+            // 纯文本模式：直接返回普通 Socket
+            return new java.net.Socket(host, port);
+        }
+
         TrustManager[] trustAll = { new X509TrustManager() {
             public void checkClientTrusted(X509Certificate[] chain, String authType) {}
             public void checkServerTrusted(X509Certificate[] chain, String authType) {}
@@ -604,9 +609,15 @@ public class TcpClient implements AutoCloseable {
         }};
         SSLContext ctx = SSLContext.getInstance("TLS");
         ctx.init(null, trustAll, new SecureRandom());
-        SSLSocket socket = (SSLSocket) ctx.getSocketFactory().createSocket(host, port);
-        socket.startHandshake();
-        return socket;
+        SSLSocket sslSocket = (SSLSocket) ctx.getSocketFactory().createSocket(host, port);
+
+        // 禁用主机名验证（解决 "no subject alternative names present" 错误）
+        SSLParameters sslParams = sslSocket.getSSLParameters();
+        sslParams.setEndpointIdentificationAlgorithm(null);  // 禁用端点识别
+        sslSocket.setSSLParameters(sslParams);
+
+        sslSocket.startHandshake();
+        return sslSocket;
     }
 
     // ==================== 测试入口 ====================

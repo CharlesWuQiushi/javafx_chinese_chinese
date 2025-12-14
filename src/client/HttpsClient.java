@@ -144,8 +144,18 @@ public class HttpsClient implements AutoCloseable {
     }
 
     public HttpsClient(String host, int port) {
-        this.baseUrl = "https://" + host + ":" + port;
-        this.httpClient = createTrustAllClient();
+        // IPv6 地址需要用方括号包裹
+        String formattedHost = host.contains(":") ? "[" + host + "]" : host;
+        String scheme = ServerConfig.USE_PLAINTEXT ? "http" : "https";
+        this.baseUrl = scheme + "://" + formattedHost + ":" + port;
+        if (ServerConfig.USE_PLAINTEXT) {
+            // 纯文本模式：不使用 SSL
+            this.httpClient = HttpClient.newBuilder()
+                .connectTimeout(Duration.ofSeconds(10))
+                .build();
+        } else {
+            this.httpClient = createTrustAllClient();
+        }
     }
     public HttpsClient() {
         this("localhost", 8443);
@@ -315,9 +325,15 @@ public class HttpsClient implements AutoCloseable {
 
             SSLContext sslContext = SSLContext.getInstance("TLS");
             sslContext.init(null, trustAllCerts, new SecureRandom());
+            
+            // 禁用主机名验证（解决 "no subject alternative names present" 错误）
+            SSLParameters sslParams = new SSLParameters();
+            // set to null to disable endpoint identification (reliable across JVMs)
+            sslParams.setEndpointIdentificationAlgorithm(null);
 
             return HttpClient.newBuilder()
                 .sslContext(sslContext)
+                .sslParameters(sslParams)
                 .connectTimeout(Duration.ofSeconds(10))
                 .build();
         } catch (Exception e) {

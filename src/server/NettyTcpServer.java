@@ -1,5 +1,6 @@
 package server;
 
+import client.ServerConfig;
 import io.netty.bootstrap.ServerBootstrap;
 import io.netty.channel.*;
 import io.netty.channel.nio.NioEventLoopGroup;
@@ -36,8 +37,11 @@ public class NettyTcpServer {
             System.err.println("[TCP] ERROR: TCP server not started.");
             return;
         }
-        SelfSignedCertificate ssc = new SelfSignedCertificate();
-        SslContext sslCtx = SslContextBuilder.forServer(ssc.certificate(), ssc.privateKey()).build();
+        SslContext sslCtx = null;
+        if (!ServerConfig.USE_PLAINTEXT) {
+            SelfSignedCertificate ssc = new SelfSignedCertificate();
+            sslCtx = SslContextBuilder.forServer(ssc.certificate(), ssc.privateKey()).build();
+        }
 
         bossGroup = new NioEventLoopGroup(1);
         workerGroup = new NioEventLoopGroup();
@@ -50,7 +54,9 @@ public class NettyTcpServer {
                     @Override
                     protected void initChannel(SocketChannel ch) {
                         ChannelPipeline p = ch.pipeline();
-                        p.addLast("ssl", sslCtx.newHandler(ch.alloc()));
+                        if (sslCtx != null) {
+                            p.addLast("ssl", sslCtx.newHandler(ch.alloc()));
+                        }
                         p.addLast("idle", new IdleStateHandler(60, 30, 0, TimeUnit.SECONDS));
                         p.addLast("jsonDecoder", new JsonObjectDecoder());
                         p.addLast("stringDecoder", new StringDecoder(CharsetUtil.UTF_8));
@@ -65,8 +71,12 @@ public class NettyTcpServer {
             ChannelFuture f = b.bind(port).sync();
             serverChannel = f.channel();
 
-            System.out.println("[TCP] Secure TCP Server started on port " + port);
-            System.out.println("[TCP] TLS/SSL encryption enabled");
+            System.out.println("[TCP] TCP Server started on port " + port);
+            if (ServerConfig.USE_PLAINTEXT) {
+                System.out.println("[TCP] Running in plaintext (no TLS)");
+            } else {
+                System.out.println("[TCP] TLS/SSL encryption enabled");
+            }
 
             f.channel().closeFuture().sync();
         } finally {
