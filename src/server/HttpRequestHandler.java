@@ -26,8 +26,8 @@ public class HttpRequestHandler extends SimpleChannelInboundHandler<FullHttpRequ
         HttpMethod method = request.method();
 
         if (method != HttpMethod.POST) {
-            sendResponse(ctx, HttpResponseStatus.METHOD_NOT_ALLOWED, 
-                error("只支持 POST 方法"));
+            sendResponse(ctx, HttpResponseStatus.METHOD_NOT_ALLOWED,
+                    error("只支持 POST 方法"));
             return;
         }
 
@@ -37,8 +37,8 @@ public class HttpRequestHandler extends SimpleChannelInboundHandler<FullHttpRequ
         try {
             params = mapper.readTree(body);
         } catch (Exception e) {
-            sendResponse(ctx, HttpResponseStatus.BAD_REQUEST, 
-                error("无效的 JSON 格式"));
+            sendResponse(ctx, HttpResponseStatus.BAD_REQUEST,
+                    error("无效的 JSON 格式"));
             return;
         }
 
@@ -53,12 +53,11 @@ public class HttpRequestHandler extends SimpleChannelInboundHandler<FullHttpRequ
                 case "/session" -> handleSession(params);
                 default -> error("未知接口");
             };
-            status = response.contains("error") ? 
-                switch (uri) {
-                    case "/register" -> HttpResponseStatus.BAD_REQUEST;
-                    case "/sessions", "/session", "/login" -> HttpResponseStatus.UNAUTHORIZED;
-                    default -> HttpResponseStatus.NOT_FOUND;
-                } : HttpResponseStatus.OK;
+            status = response.contains("error") ? switch (uri) {
+                case "/register" -> HttpResponseStatus.BAD_REQUEST;
+                case "/sessions", "/session", "/login" -> HttpResponseStatus.UNAUTHORIZED;
+                default -> HttpResponseStatus.NOT_FOUND;
+            } : HttpResponseStatus.OK;
         } catch (Exception e) {
             e.printStackTrace();
             response = error("服务器内部错误: " + e.getMessage());
@@ -74,7 +73,7 @@ public class HttpRequestHandler extends SimpleChannelInboundHandler<FullHttpRequ
         return "{\"error\": \"" + message.replace("\"", "\\\"") + "\"}";
     }
 
-    private static String preValidate (String username, String password) {
+    private static String preValidate(String username, String password) {
         if (username == null || password == null) {
             return error("需要用户名和密码");
         }
@@ -105,9 +104,8 @@ public class HttpRequestHandler extends SimpleChannelInboundHandler<FullHttpRequ
         User user = new User(username, password);
         UserRepository.save(user);
         return String.format(
-            "{\"success\": true, \"userId\": \"%s\", \"message\": \"注册成功\"}",
-            user.getUserID().toString()
-        );
+                "{\"success\": true, \"user_id\": \"%s\", \"message\": \"注册成功\"}",
+                user.getUserID().toString());
     }
 
     private String handleLogin(JsonNode params) throws Exception {
@@ -131,9 +129,8 @@ public class HttpRequestHandler extends SimpleChannelInboundHandler<FullHttpRequ
         UserRepository.updateToken(user.getUserID(), token);
 
         return String.format(
-            "{\"success\": true, \"token\": \"%s\", \"userId\": \"%s\"}",
-            token, user.getUserID().toString()
-        );
+                "{\"success\": true, \"token\": \"%s\", \"user_id\": \"%s\"}",
+                token, user.getUserID().toString());
     }
 
     private String handleSessions(JsonNode params) throws Exception {
@@ -146,14 +143,14 @@ public class HttpRequestHandler extends SimpleChannelInboundHandler<FullHttpRequ
         String oppUsername = getString(params, "username"); // 可选，为 null 时不筛选
         int start = getInt(params, "start", 0);
         int end = getInt(params, "end", start + SessionRepository.MAX_SESSION_PER_QUERY - 1);
-        
+
         start = Math.max(0, start);
         end = Math.min(end, start + SessionRepository.MAX_SESSION_PER_QUERY - 1);
         if (end < start)
             return error("end 不能小于 start");
 
         var page = SessionRepository.findSessionsByUser(
-            user.getUserID(), oppUsername, start, end);
+                user.getUserID(), oppUsername, start, end);
         var sessions = page.sessions();
         int total = page.total();
 
@@ -164,11 +161,8 @@ public class HttpRequestHandler extends SimpleChannelInboundHandler<FullHttpRequ
         root.put("end", Math.min(end, start + sessions.size() - 1));
 
         ArrayNode sessionsArray = mapper.createArrayNode();
-        for (SessionRecord rec : sessions) {
-            // TODO: Simplify?
-            JsonNode node = mapper.readTree(rec.toJson());
-            sessionsArray.add(node);
-        }
+        for (SessionRecord rec : sessions)
+            sessionsArray.add(rec.toJsonNode());
         root.set("sessions", sessionsArray);
 
         return mapper.writeValueAsString(root);
@@ -203,59 +197,20 @@ public class HttpRequestHandler extends SimpleChannelInboundHandler<FullHttpRequ
         List<ActionRecord> actions = ActionRepository.findBySession(sessionId);
         ObjectNode root = mapper.createObjectNode();
         root.put("success", true);
-
-        // Session 详情
-        ObjectNode sNode = mapper.createObjectNode();
-        sNode.put("sessionId", session.sessionId.toString());
-        sNode.put("redPlayerId", session.redPlayerId != null ? session.redPlayerId.toString() : null);
-        sNode.put("blackPlayerId", session.blackPlayerId != null ? session.blackPlayerId.toString() : null);
-        sNode.put("currentSide", session.currentSide);
-        sNode.put("fenCode", session.fenCode);
-        sNode.put("status", session.status);
-        sNode.put("createdAt", session.createdAt != null ? session.createdAt.toString() : null);
-        sNode.put("endedAt", session.endedAt != null ? session.endedAt.toString() : null);
-        root.set("session", sNode);
-
-        // Actions 列表
+        root.set("session", session.toJsonNode());
         ArrayNode actionsArray = mapper.createArrayNode();
-        for (ActionRecord action : actions) {
-            ObjectNode aNode = mapper.createObjectNode();
-            aNode.put("actionId", action.actionId);
-            aNode.put("actionNumber", action.actionNumber);
-            aNode.put("playerId", action.playerId != null ? action.playerId.toString() : null);
-            aNode.put("actionType", action.actionType.name());
-            aNode.put("timestamp", action.timestamp != null ? action.timestamp.toString() : null);
-
-            switch (action.actionType) {
-                case INIT -> {
-                    aNode.put("fenCode", action.fenCode);
-                }
-                case MOVE -> {
-                    aNode.put("fromX", action.fromX);
-                    aNode.put("fromY", action.fromY);
-                    aNode.put("toX", action.toX);
-                    aNode.put("toY", action.toY);
-                    aNode.put("notationChn", action.notationChn);
-                    aNode.put("notationEng", action.notationEng);
-                }
-                case DRAW_REPLY -> {
-                    aNode.put("accepted", action.accepted);
-                }
-                default -> {}
-            }
-            actionsArray.add(aNode);
-        }
+        for (ActionRecord action : actions)
+            actionsArray.add(action.toJsonNode());
         root.set("actions", actionsArray);
-        root.put("actionCount", actions.size());
+        root.put("action_count", actions.size());
 
         return mapper.writeValueAsString(root);
     }
 
     private static void sendResponse(ChannelHandlerContext ctx, HttpResponseStatus status, String content) {
         FullHttpResponse response = new DefaultFullHttpResponse(
-            HttpVersion.HTTP_1_1, status,
-            Unpooled.copiedBuffer(content, CharsetUtil.UTF_8)
-        );
+                HttpVersion.HTTP_1_1, status,
+                Unpooled.copiedBuffer(content, CharsetUtil.UTF_8));
         response.headers().set(HttpHeaderNames.CONTENT_TYPE, "application/json; charset=UTF-8");
         response.headers().set(HttpHeaderNames.CONTENT_LENGTH, response.content().readableBytes());
         response.headers().set(HttpHeaderNames.CONNECTION, HttpHeaderValues.CLOSE);

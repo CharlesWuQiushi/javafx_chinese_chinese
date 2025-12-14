@@ -4,6 +4,7 @@ import javafx.fxml.FXML;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.layout.FlowPane;
+import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 
 import java.util.List;
@@ -13,11 +14,15 @@ import java.util.function.Consumer;
 public class SessionCardController {
 
     @FXML private VBox root;
+    @FXML private HBox titleBox;
+    @FXML private HBox historyTitleBox;
     @FXML private Label titleLabel;
     @FXML private Label subtitleLabel;
     @FXML private Label metaLeftLabel;
     @FXML private Label metaRightLabel;
     @FXML private Label statusLabel;
+    @FXML private Label redPlayerLabel;
+    @FXML private Label blackPlayerLabel;
     @FXML private FlowPane actionPane;
 
     private SessionCardModel model;
@@ -55,11 +60,31 @@ public class SessionCardController {
     private void refresh() {
         if (model == null) return;
 
-        if (titleLabel != null) titleLabel.setText(nullToEmpty(model.title()));
-        if (subtitleLabel != null) subtitleLabel.setText(nullToEmpty(model.subtitle()));
-        if (metaLeftLabel != null) metaLeftLabel.setText(nullToEmpty(model.metaLeft()));
+        boolean isHistory = model.phase() == SessionCardModel.Phase.HISTORY;
+
+        // 切换标题区域显示
+        if (titleBox != null && historyTitleBox != null) {
+            titleBox.setVisible(!isHistory);
+            titleBox.setManaged(!isHistory);
+            historyTitleBox.setVisible(isHistory);
+            historyTitleBox.setManaged(isHistory);
+        }
+
+        if (isHistory) {
+            // 历史对局：显示红方 - 黑方 用户名
+            if (redPlayerLabel != null) redPlayerLabel.setText(nullToEmpty(model.redPlayerName()));
+            if (blackPlayerLabel != null) blackPlayerLabel.setText(nullToEmpty(model.blackPlayerName()));
+            // 副标题显示中文结果
+            if (subtitleLabel != null) subtitleLabel.setText(SessionCardModel.translateStatus(model.statusText()));
+        } else {
+            // 普通卡片
+            if (titleLabel != null) titleLabel.setText(nullToEmpty(model.title()));
+            if (subtitleLabel != null) subtitleLabel.setText(nullToEmpty(model.subtitle()));
+            if (statusLabel != null) statusLabel.setText(nullToEmpty(model.statusText()));
+        }
+
+        if (metaLeftLabel != null) metaLeftLabel.setText(isHistory ? SessionCardModel.translateStatus(model.metaLeft()) : nullToEmpty(model.metaLeft()));
         if (metaRightLabel != null) metaRightLabel.setText(nullToEmpty(model.metaRight()));
-        if (statusLabel != null) statusLabel.setText(nullToEmpty(model.statusText()));
 
         if (actionPane != null) {
             actionPane.getChildren().clear();

@@ -12,7 +12,9 @@ import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.media.Media;
 import session.Session;
+import ui.components.AspectRatioPane;
 import ui.components.GamePane;
+import ui.components.ModernDialog;
 
 import java.net.URL;
 import java.util.*;
@@ -22,6 +24,7 @@ public class ChessboardController implements Initializable {
     // ==================== FXML 绑定 ====================
     
     @FXML private StackPane boardContainer;
+    @FXML private Label statusBanner;
     @FXML private VBox historyRows;
     @FXML private ScrollPane historyScrollPane;
     @FXML private Button undoButton;
@@ -30,6 +33,14 @@ public class ChessboardController implements Initializable {
     @FXML private Label historyTitle;
     @FXML private HBox toolButtonsContainer;
     @FXML private Button btnBackToLobby;
+    
+    // 玩家信息面板
+    @FXML private VBox blackPlayerPanel;
+    @FXML private Label blackPlayerName;
+    @FXML private Label blackPlayerStatus;
+    @FXML private VBox redPlayerPanel;
+    @FXML private Label redPlayerName;
+    @FXML private Label redPlayerStatus;
 
     // ==================== 核心组件 ====================
     
@@ -49,7 +60,11 @@ public class ChessboardController implements Initializable {
     @Override
     public void initialize(URL location, ResourceBundle resources) {
         gamePane = new GamePane();
-        boardContainer.getChildren().add(gamePane);
+        
+        // 使用 AspectRatioPane 包装 GamePane，保持 9:10 宽高比
+        AspectRatioPane aspectPane = new AspectRatioPane(0.9); // 宽:高 = 9:10
+        aspectPane.getChildren().add(gamePane);
+        boardContainer.getChildren().add(aspectPane);
         
         gamePane.setOnMoveRequest(this::handleLocalMoveRequest);
         
@@ -63,6 +78,11 @@ public class ChessboardController implements Initializable {
         if (pending != null) {
             initNetworkGame(pending);
             listener.clearPendingGameStart();
+            
+            // 请求服务器发送最新状态，确保走步历史同步
+            if (tcpClient != null && currentSessionId != null) {
+                tcpClient.getState(currentSessionId);
+            }
         } else {
             showError("没有可用的对局信息");
             Platform.runLater(() -> Main.switchTo(Main.AppScene.GAME_LOBBY));
@@ -86,20 +106,126 @@ public class ChessboardController implements Initializable {
         
         UUID redPlayerId = parseUUID(info.redPlayerId());
         UUID blackPlayerId = parseUUID(info.blackPlayerId());
+        UUID sessionUuid = parseUUID(info.sessionId());
+        String redPlayerNameStr = info.redPlayerName();
+        String blackPlayerNameStr = info.blackPlayerName();
         
-        String fenCode = info.fenCode();
-        FENCode fen = (fenCode != null && !fenCode.isEmpty()) 
-            ? new FENCode(fenCode) 
-            : Board.INITIAL_CODE;
+        // 更新玩家信息面板
+        updatePlayerPanels(redPlayerNameStr, blackPlayerNameStr, myId, redPlayerId, blackPlayerId);
         
-        this.session = new Session(redPlayerId, blackPlayerId, fen, 
-            info.isTimed(), info.durationPerSide(), info.durationPerMove());
+        // 确定初始局面：优先使用 boardHistory[0]，否则使用 fenCode，最后使用默认
+        FENCode initialFen = Board.INITIAL_CODE;
+        List<String> boardHistory = info.boardHistory();
+        String fenStr = "";
+        if (boardHistory != null && !boardHistory.isEmpty())
+            fenStr = boardHistory.get(0);
+        else if (info.fenCode() != null && !info.fenCode().isEmpty())
+            fenStr = info.fenCode();
+        try {
+            initialFen = new FENCode(fenStr);
+        } catch (Exception e) {
+            initialFen = Board.INITIAL_CODE;
+        }
+
+        this.session = new Session(sessionUuid, redPlayerId, blackPlayerId,
+            redPlayerNameStr, blackPlayerNameStr,
+            initialFen, info.isTimed(), info.durationPerSide(), info.durationPerMove());
+        
+        // 重放历史走步，正确构建 movesHistory
+        List<TcpClient.MoveInfo> movesHistory = info.movesHistory();
+        if (movesHistory != null && !movesHistory.isEmpty()) {
+            for (TcpClient.MoveInfo m : movesHistory) {
+                session.move(m.fromX(), m.fromY(), m.toX(), m.toY());
+            }
+        }
         
         gamePane.setBoard(session.getBoard());
         updateInteractiveState();
         refreshHistoryFromModel();
         
-        System.out.println("网络对局已初始化: " + currentSessionId);
+        System.out.println("网络对局已初始化: " + currentSessionId + ", 历史走步: " + (movesHistory != null ? movesHistory.size() : 0));
+    }
+    
+    private void updatePlayerPanels(String redName, String blackName, 
+                                    UUID myId, UUID redPlayerId, UUID blackPlayerId) {
+        if (redPlayerName != null) {
+            redPlayerName.setText(redName != null ? redName : "等待玩家...");
+        }
+        if (blackPlayerName != null) {
+            blackPlayerName.setText(blackName != null ? blackName : "等待玩家...");
+        }
+        
+        // 标记当前玩家
+        boolean isRed = myId != null && myId.equals(redPlayerId);
+        boolean isBlack = myId != null && myId.equals(blackPlayerId);
+        
+        if (redPlayerStatus != null) {
+            redPlayerStatus.setText(isRed ? "（您）" : "");
+        }
+        if (blackPlayerStatus != null) {
+            blackPlayerStatus.setText(isBlack ? "（您）" : "");
+        }
+        
+        // 高亮当前玩家的面板
+        if (redPlayerPanel != null) {
+            redPlayerPanel.getStyleClass().remove("current-player");
+            if (isRed) redPlayerPanel.getStyleClass().add("current-player");
+        }
+        if (blackPlayerPanel != null) {
+            blackPlayerPanel.getStyleClass().remove("current-player");
+            if (isBlack) blackPlayerPanel.getStyleClass().add("current-player");
+        }
+    }
+    
+    /** 更新当前回合显示 */
+    public void updateTurnDisplay() {
+        if (session == null) return;
+        
+        Side currentSide = session.getCurrentSide();
+        boolean isRedTurn = currentSide == Side.RED;
+        
+        // 更新状态横幅
+        updateStatusBanner(currentSide);
+        
+        // 高亮当前回合玩家
+        if (redPlayerPanel != null) {
+            if (isRedTurn) {
+                redPlayerPanel.getStyleClass().add("active-turn");
+            } else {
+                redPlayerPanel.getStyleClass().remove("active-turn");
+            }
+        }
+        if (blackPlayerPanel != null) {
+            if (!isRedTurn) {
+                blackPlayerPanel.getStyleClass().add("active-turn");
+            } else {
+                blackPlayerPanel.getStyleClass().remove("active-turn");
+            }
+        }
+    }
+    
+    /** 更新状态横幅 */
+    private void updateStatusBanner(Side currentSide) {
+        if (statusBanner == null || gamePane == null) return;
+        
+        String statusText;
+        String sideName = currentSide == Side.RED ? "红方" : "黑方";
+        
+        // 检查当前走棋方的状态
+        if (gamePane.isCheckmate(currentSide)) {
+            statusText = sideName + "被将死";
+        } else if (gamePane.isStalemate(currentSide)) {
+            statusText = sideName + "被困毙";
+        } else if (gamePane.isKingInCheck(currentSide)) {
+            statusText = sideName + "应将";
+        } else if (gamePane.isKingInCheck(currentSide.opposite())) {
+            // 对方将军状态（刚走完的一步将军了对方）
+            statusText = (currentSide == Side.RED ? "黑方" : "红方") + "将军";
+        } else {
+            statusText = sideName + "走棋";
+        }
+        
+        statusBanner.setText(statusText);
     }
 
     private UUID parseUUID(String str) {
@@ -155,7 +281,7 @@ public class ChessboardController implements Initializable {
                 playMoveSound();
                 
                 if (move.isCheck()) {
-                    gamePane.showCheckAnimation(session.getCurrentSide().opposite());
+                    gamePane.showCheckAnimation(session.getCurrentSide());
                 }
                 
                 if (move.verdict() != null && !move.verdict().isEmpty()) {
@@ -179,31 +305,33 @@ public class ChessboardController implements Initializable {
             if (session == null) return;
             
             String fenCode = undo.fenCode();
-            if (fenCode != null && !fenCode.isEmpty()) {
+            int undoSteps = undo.undoSteps();
+            
+            if (fenCode != null && !fenCode.isEmpty() && undoSteps > 0) {
+                // 使用 Session 的 undoExternal 方法同步悔棋状态
                 FENCode fen = new FENCode(fenCode);
-                fen.decodeToBoard(session.getBoard());
+                session.undoExternal(undoSteps, fen);
             }
             
             gamePane.setBoard(session.getBoard());
             updateInteractiveState();
             refreshHistoryFromModel();
-            showInfo("对方悔棋。");
+            
+            // 判断是己方悔棋还是对方悔棋
+            String undoPlayerId = undo.playerId();
+            boolean isSelfUndo = localPlayerID != null && localPlayerID.toString().equals(undoPlayerId);
+            if (isSelfUndo) {
+                showInfo("悔棋成功。");
+            } else {
+                showInfo("对方悔棋。");
+            }
         });
     }
 
     public void syncGameState(TcpClient.GameSessionInfo state) {
         Platform.runLater(() -> {
-            this.currentSessionId = state.sessionId();
-            
-            String fenCode = state.fenCode();
-            if (fenCode != null && !fenCode.isEmpty() && session != null) {
-                FENCode fen = new FENCode(fenCode);
-                fen.decodeToBoard(session.getBoard());
-                gamePane.setBoard(session.getBoard());
-            }
-            
-            updateInteractiveState();
-            refreshHistoryFromModel();
+            // 完全重新初始化对局状态，确保历史走步同步
+            initNetworkGame(state);
         });
     }
 
@@ -259,6 +387,9 @@ public class ChessboardController implements Initializable {
             if (historyScrollPane != null) {
                 historyScrollPane.setVvalue(1.0);
             }
+            
+            // 更新当前回合显示
+            updateTurnDisplay();
         });
     }
 
@@ -268,12 +399,13 @@ public class ChessboardController implements Initializable {
         
         Label roundLabel = new Label((round + 1) + ".");
         roundLabel.getStyleClass().add("round-number");
-        roundLabel.setMinWidth(30);
+        roundLabel.setMinWidth(35);
         row.getChildren().add(roundLabel);
         
         int redIndex = round * 2;
         if (redIndex < moves.size()) {
             Button redBtn = createMoveButton(moves.get(redIndex), redIndex, true);
+            redBtn.setMinWidth(105);
             row.getChildren().add(redBtn);
             moveButtonList.add(redBtn);
         }
@@ -281,6 +413,7 @@ public class ChessboardController implements Initializable {
         int blackIndex = round * 2 + 1;
         if (blackIndex < moves.size()) {
             Button blackBtn = createMoveButton(moves.get(blackIndex), blackIndex, false);
+            blackBtn.setMinWidth(105);
             row.getChildren().add(blackBtn);
             moveButtonList.add(blackBtn);
         } else if (redIndex < moves.size()) {
@@ -325,6 +458,7 @@ public class ChessboardController implements Initializable {
         if (session == null) return;
         
         List<FENCode> boardHistory = session.getBoardHistory();
+        List<MoveOnBoardNotated> moves = session.getMovesHistory();
         int historyIndex = stepIndex + 1;
         
         if (historyIndex < 0 || historyIndex >= boardHistory.size()) {
@@ -333,18 +467,71 @@ public class ChessboardController implements Initializable {
         
         FENCode fen = boardHistory.get(historyIndex);
         gamePane.setBoard(fen);
-        gamePane.setInteractive(false);
+        
+        // 如果查看的是最后一步（当前局面），恢复可操作状态
+        if (stepIndex == moves.size() - 1) {
+            // 恢复到当前真实局面
+            gamePane.setBoard(session.getBoard());
+            updateInteractiveState();
+        } else {
+            // 查看历史局面，设置为只读
+            gamePane.setInteractive(false);
+        }
     }
 
     // ==================== 游戏结束处理 ====================
 
     private void showGameOver(String message, Side winner) {
         Platform.runLater(() -> {
-            String winnerText = winner == Side.RED ? "红方获胜" : "黑方获胜";
-            ModernDialog.showInfoLarge(Main.getPrimaryStage(), "游戏结束", 
-                message + "\n\n" + winnerText);
+            String resultText;
+            if (winner == null) {
+                resultText = "双方和棋";
+            } else {
+                resultText = (winner == Side.RED ? "红方" : "黑方") + "获胜";
+            }
+            
+            ModernDialog.builder()
+                .owner(Main.getPrimaryStage())
+                .type(ModernDialog.DialogType.INFO)
+                .title("对局结束")
+                .message(message + "\n\n" + resultText)
+                .primaryText("返回大厅")
+                .largeText(true)
+                .onConfirm(() -> Main.switchTo(Main.AppScene.GAME_LOBBY))
+                .show();
+            
             disableAllButtons();
             gamePane.disableInteraction();
+        });
+    }
+
+    /** 处理和棋接受事件 */
+    public void handleDrawAccepted() {
+        showGameOver("双方同意和棋", null);
+    }
+
+    /** 处理认输事件 */
+    public void handleResignReceived(String resignPlayerId, String winnerId) {
+        Platform.runLater(() -> {
+            if (session == null || localPlayerID == null) return;
+            
+            // 判断是否是自己认输
+            boolean iResigned = localPlayerID.toString().equals(resignPlayerId);
+            
+            // 获取获胜方
+            Side winnerSide;
+            String winnerIdStr = winnerId;
+            if (winnerIdStr != null && winnerIdStr.equals(session.getRedPlayerID().toString())) {
+                winnerSide = Side.RED;
+            } else {
+                winnerSide = Side.BLACK;
+            }
+            
+            if (iResigned) {
+                showGameOver("您已认输", winnerSide);
+            } else {
+                showGameOver("对方认输", winnerSide);
+            }
         });
     }
 
@@ -382,7 +569,7 @@ public class ChessboardController implements Initializable {
 
     private void playMoveSound() {
         try {
-            
+
         } catch (Exception e) {
             // 音效未配置，静默处理
         }

@@ -15,51 +15,36 @@ import javafx.stage.StageStyle;
 
 import java.io.IOException;
 
-/**
- * 现代化对话框控制器（FXML 版本）
- * 
- * <p>支持多种对话框类型：
- * <ul>
- *     <li>INFO - 普通信息提示</li>
- *     <li>SUCCESS - 成功提示</li>
- *     <li>WARNING - 警告提示</li>
- *     <li>ERROR - 错误提示</li>
- *     <li>CONFIRM - 确认对话框（双按钮）</li>
- * </ul>
- * 
- * <p>使用 Builder 模式配置：
- * <pre>
- * ModernDialogController.builder()
- *     .owner(stage)
- *     .type(DialogType.CONFIRM)
- *     .title("确认删除")
- *     .message("此操作不可恢复，是否继续？")
- *     .onConfirm(() -> doDelete())
- *     .show();
- * </pre>
- */
-public class ModernDialogController {
+public class ModernDialog {
 
     public enum DialogType {
         INFO, SUCCESS, WARNING, ERROR, CONFIRM
     }
 
-    // Unicode 符号（用于图标）
-    private static final String ICON_INFO = "ℹ";      // U+2139
-    private static final String ICON_SUCCESS = "✓";   // U+2713
-    private static final String ICON_WARNING = "⚠";   // U+26A0
-    private static final String ICON_ERROR = "✕";     // U+2715
-    private static final String ICON_CONFIRM = "?";   // U+003F
+    private static final String ICON_INFO = "i";
+    private static final String ICON_SUCCESS = "√";
+    private static final String ICON_WARNING = "!";
+    private static final String ICON_ERROR = "✕";
+    private static final String ICON_CONFIRM = "?";
 
-    @FXML private VBox root;
-    @FXML private HBox headerBox;
-    @FXML private Label iconLabel;
-    @FXML private Label titleLabel;
-    @FXML private Label messageLabel;
-    @FXML private VBox contentArea;
-    @FXML private HBox buttonBar;
-    @FXML private Button primaryButton;
-    @FXML private Button secondaryButton;
+    @FXML
+    private VBox root;
+    @FXML
+    private HBox headerBox;
+    @FXML
+    private Label iconLabel;
+    @FXML
+    private Label titleLabel;
+    @FXML
+    private Label messageLabel;
+    @FXML
+    private VBox contentArea;
+    @FXML
+    private HBox buttonBar;
+    @FXML
+    private Button primaryButton;
+    @FXML
+    private Button secondaryButton;
 
     private Stage dialog;
     private boolean confirmed = false;
@@ -68,7 +53,6 @@ public class ModernDialogController {
 
     @FXML
     private void initialize() {
-        // 默认隐藏自定义内容区
         contentArea.setVisible(false);
         contentArea.setManaged(false);
     }
@@ -141,17 +125,12 @@ public class ModernDialogController {
             return this;
         }
 
-        /**
-         * 构建并显示对话框（阻塞）
-         * @return 用户是否点击了确认按钮
-         */
         public boolean show() {
             try {
                 FXMLLoader loader = new FXMLLoader(
-                    getClass().getResource("/ui/resources/components/ModernDialog.fxml")
-                );
+                        getClass().getResource("/ui/resources/components/ModernDialog.fxml"));
                 VBox root = loader.load();
-                ModernDialogController controller = loader.getController();
+                ModernDialog controller = loader.getController();
 
                 controller.configure(this);
                 controller.showAndWait();
@@ -163,16 +142,12 @@ public class ModernDialogController {
             }
         }
 
-        /**
-         * 构建并显示对话框（非阻塞）
-         */
         public void showAsync() {
             try {
                 FXMLLoader loader = new FXMLLoader(
-                    getClass().getResource("/ui/resources/components/ModernDialog.fxml")
-                );
+                        getClass().getResource("/ui/resources/components/ModernDialog.fxml"));
                 VBox root = loader.load();
-                ModernDialogController controller = loader.getController();
+                ModernDialog controller = loader.getController();
 
                 controller.configure(this);
                 controller.dialog.show();
@@ -182,10 +157,7 @@ public class ModernDialogController {
         }
     }
 
-    // ========== 内部配置方法 ==========
-
     private void configure(Builder config) {
-        // 创建 Stage
         dialog = new Stage();
         dialog.initModality(Modality.APPLICATION_MODAL);
         if (config.owner != null) {
@@ -193,10 +165,8 @@ public class ModernDialogController {
         }
         dialog.initStyle(StageStyle.TRANSPARENT);
 
-        // 配置类型（图标 + 颜色）
         configureType(config.type);
 
-        // 标题和消息
         titleLabel.setText(config.title);
         messageLabel.setText(config.message);
 
@@ -204,14 +174,12 @@ public class ModernDialogController {
             messageLabel.getStyleClass().add("text-large");
         }
 
-        // 自定义内容
         if (config.customContent != null) {
             contentArea.getChildren().add(config.customContent);
             contentArea.setVisible(true);
             contentArea.setManaged(true);
         }
 
-        // 按钮
         primaryButton.setText(config.primaryText);
         this.onConfirmAction = config.onConfirm;
         this.onCancelAction = config.onCancel;
@@ -224,7 +192,6 @@ public class ModernDialogController {
             dialog.close();
         });
 
-        // 确认类型显示取消按钮
         if (config.type == DialogType.CONFIRM) {
             secondaryButton.setText(config.secondaryText);
             secondaryButton.setVisible(true);
@@ -238,11 +205,9 @@ public class ModernDialogController {
             });
         }
 
-        // 创建场景
         Scene scene = new Scene(root);
         scene.setFill(Color.TRANSPARENT);
 
-        // 加载样式表
         var atlantaCss = getClass().getResource("/ui/resources/atlanta-nord-light.css");
         if (atlantaCss != null) {
             scene.getStylesheets().add(atlantaCss.toExternalForm());
@@ -253,6 +218,17 @@ public class ModernDialogController {
         }
 
         dialog.setScene(scene);
+
+        // Center dialog on owner window after it's shown (so dimensions are known)
+        dialog.setOnShown(e -> {
+            Stage owner = config.owner;
+            if (owner != null) {
+                double ownerCenterX = owner.getX() + owner.getWidth() / 2;
+                double ownerCenterY = owner.getY() + owner.getHeight() / 2;
+                dialog.setX(ownerCenterX - dialog.getWidth() / 2);
+                dialog.setY(ownerCenterY - dialog.getHeight() / 2);
+            }
+        });
     }
 
     private void configureType(DialogType type) {
@@ -291,63 +267,39 @@ public class ModernDialogController {
         dialog.showAndWait();
     }
 
-    // ========== 便捷静态方法（兼容旧 API）==========
-
-    /**
-     * 显示信息弹窗
-     */
     public static void showInfo(Stage owner, String title, String message) {
         builder().owner(owner).type(DialogType.INFO).title(title).message(message).show();
     }
 
-    /**
-     * 显示大字体信息弹窗
-     */
     public static void showInfoLarge(Stage owner, String title, String message) {
         builder().owner(owner).type(DialogType.INFO).title(title).message(message).largeText(true).show();
     }
 
-    /**
-     * 显示成功弹窗
-     */
     public static void showSuccess(Stage owner, String title, String message) {
         builder().owner(owner).type(DialogType.SUCCESS).title(title).message(message).show();
     }
 
-    /**
-     * 显示警告弹窗
-     */
     public static void showWarning(Stage owner, String title, String message) {
         builder().owner(owner).type(DialogType.WARNING).title(title).message(message).show();
     }
 
-    /**
-     * 显示错误弹窗
-     */
     public static void showError(Stage owner, String title, String message) {
         builder().owner(owner).type(DialogType.ERROR).title(title).message(message).show();
     }
 
-    /**
-     * 显示确认弹窗
-     * @return true 表示用户点击确认，false 表示取消
-     */
     public static boolean showConfirm(Stage owner, String title, String message) {
         return builder().owner(owner).type(DialogType.CONFIRM).title(title).message(message).show();
     }
 
-    /**
-     * 显示确认弹窗（带回调）
-     */
-    public static void showConfirm(Stage owner, String title, String message, 
-                                   Runnable onConfirm, Runnable onCancel) {
+    public static void showConfirm(Stage owner, String title, String message,
+            Runnable onConfirm, Runnable onCancel) {
         builder()
-            .owner(owner)
-            .type(DialogType.CONFIRM)
-            .title(title)
-            .message(message)
-            .onConfirm(onConfirm)
-            .onCancel(onCancel)
-            .show();
+                .owner(owner)
+                .type(DialogType.CONFIRM)
+                .title(title)
+                .message(message)
+                .onConfirm(onConfirm)
+                .onCancel(onCancel)
+                .show();
     }
 }

@@ -4,46 +4,77 @@
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
 
-<VBox xmlns="http://javafx.com/javafx/25"
-      xmlns:fx="http://javafx.com/fxml/1"
-      fx:controller="ui.ChessboardController"
-      spacing="20" styleClass="game-container">
+<HBox xmlns="http://javafx.com/javafx/25"
+    xmlns:fx="http://javafx.com/fxml/1"
+    fx:controller="ui.ChessboardController"
+    spacing="20" styleClass="game-container">
 
     <padding>
-        <Insets top="20" right="20" bottom="20" left="20"/>
+        <Insets top="20" right="20" bottom="20" left="20" />
     </padding>
 
-    <HBox spacing="20" HBox.hgrow="ALWAYS">
-        <!-- 棋盘容器（GamePane 将在代码中动态添加） -->
-        <StackPane fx:id="boardContainer" styleClass="board-container" 
-                   minWidth="600" minHeight="700" maxWidth="600" maxHeight="700"/>
+    <!-- 左侧：棋盘 + 操作按钮 -->
+    <VBox spacing="15" alignment="CENTER" HBox.hgrow="ALWAYS">
+        <!-- 状态横幅 -->
+        <Label fx:id="statusBanner" text="对局进行中" styleClass="status-banner, title-2" />
 
-        <!-- 历史状态栏 -->
-        <VBox fx:id="historyContainer" spacing="10" styleClass="history-container">
-            <Label fx:id="historyTitle" text="走棋历史" styleClass="history-title"/>
-            
+        <!-- 棋盘容器 - 自适应尺寸，保持9:10宽高比 -->
+        <StackPane fx:id="boardContainer" styleClass="board-container"
+            VBox.vgrow="ALWAYS" />
+
+        <!-- 工具按钮（网络模式） -->
+        <HBox fx:id="toolButtonsContainer" spacing="15" alignment="CENTER" styleClass="tool-buttons">
+            <Button fx:id="undoButton" text="悔棋" styleClass="tool-button" />
+            <Button fx:id="drawButton" text="求和" styleClass="tool-button" />
+            <Button fx:id="resignButton" text="认输" styleClass="tool-button" />
+            <Button fx:id="btnBackToLobby" text="返回大厅" styleClass="back-button" />
+        </HBox>
+    </VBox>
+
+    <!-- 右侧：玩家信息 + 历史记录 -->
+    <VBox fx:id="rightPanel" spacing="15" styleClass="right-panel"
+        prefWidth="340" minWidth="340" maxWidth="320">
+
+        <!-- 右上：黑方玩家信息 -->
+        <VBox fx:id="blackPlayerPanel" styleClass="player-panel, black-player-panel" spacing="8"
+            prefWidth="340" minWidth="340" maxWidth="320">
+            <padding>
+                <Insets top="15" right="15" bottom="15" left="15" />
+            </padding>
+            <Label text="黑方" styleClass="player-side-label, black-side" />
+            <Label fx:id="blackPlayerName" text="等待玩家..."
+                styleClass="player-name, black-player-name" />
+            <Label fx:id="blackPlayerStatus" text="" styleClass="player-status" />
+        </VBox>
+
+        <!-- 右中：走步历史 -->
+        <VBox fx:id="historyContainer" spacing="10" VBox.vgrow="ALWAYS"
+            styleClass="history-container" prefWidth="340" minWidth="340" maxWidth="320">
+            <Label fx:id="historyTitle" text="走棋历史" styleClass="history-title" />
+
             <!-- 表头 -->
             <HBox styleClass="history-header" alignment="CENTER">
-                <Label text="回合" minWidth="40" styleClass="header-cell"/>
-                <Label text="红方" minWidth="90" styleClass="header-cell"/>
-                <Label text="黑方" minWidth="90" styleClass="header-cell"/>
+                <Label text="回合" minWidth="40" styleClass="header-cell" />
+                <Label text="红方" minWidth="110" styleClass="header-cell" />
+                <Label text="黑方" minWidth="110" styleClass="header-cell" />
             </HBox>
-            
-            <!-- 历史记录列表 - 注意 fx:id="historyRows" -->
-            <ScrollPane fx:id="historyScrollPane" fitToWidth="true" VBox.vgrow="ALWAYS" styleClass="history-scroll">
-                <VBox fx:id="historyRows" spacing="5" styleClass="history-rows"/>
+
+            <!-- 历史记录列表 -->
+            <ScrollPane fx:id="historyScrollPane" fitToWidth="true" VBox.vgrow="ALWAYS"
+                styleClass="history-scroll">
+                <VBox fx:id="historyRows" spacing="5" styleClass="history-rows" />
             </ScrollPane>
-            
-            <!-- 工具按钮（网络模式） -->
-            <HBox fx:id="toolButtonsContainer" spacing="15" alignment="CENTER" styleClass="tool-buttons">
-                <Button fx:id="undoButton" text="悔棋" styleClass="tool-button"/>
-                <Button fx:id="drawButton" text="求和" styleClass="tool-button"/>
-                <Button fx:id="resignButton" text="认输" styleClass="tool-button"/>
-            </HBox>
-            
-            <!-- 返回大厅按钮 -->
-            <Button fx:id="btnBackToLobby" text="返回大厅" styleClass="back-button"
-                    onAction="#onBackToLobby"/>
         </VBox>
-    </HBox>
-</VBox>
+
+        <!-- 右下：红方玩家信息 -->
+        <VBox fx:id="redPlayerPanel" styleClass="player-panel, red-player-panel" spacing="8"
+            prefWidth="340" minWidth="340" maxWidth="320">
+            <padding>
+                <Insets top="15" right="15" bottom="15" left="15" />
+            </padding>
+            <Label text="红方" styleClass="player-side-label, red-side" />
+            <Label fx:id="redPlayerName" text="等待玩家..." styleClass="player-name, red-player-name" />
+            <Label fx:id="redPlayerStatus" text="" styleClass="player-status" />
+        </VBox>
+    </VBox>
+</HBox>

@@ -3,6 +3,7 @@
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
+<?import javafx.scene.text.*?>
 
 <VBox xmlns="http://javafx.com/javafx/25"
       xmlns:fx="http://javafx.com/fxml/1"
@@ -15,20 +16,27 @@
         <Insets top="10" right="12" bottom="10" left="12"/>
     </padding>
 
-    <!-- 顶部：标题 + 状态 -->
-    <HBox spacing="8" alignment="CENTER_LEFT">
+    <!-- 顶部：标题 + 状态（非历史对局使用） -->
+    <HBox fx:id="titleBox" spacing="8" alignment="CENTER_LEFT">
         <Label fx:id="titleLabel" text="Title" styleClass="text-bold" HBox.hgrow="ALWAYS"/>
-        <Label fx:id="statusLabel" text="" styleClass="text-small,text-muted"/>
+        <Label fx:id="statusLabel" text="" styleClass="text-muted"/>
+    </HBox>
+
+    <!-- 历史对局专用：红方 vs 黑方 -->
+    <HBox fx:id="historyTitleBox" spacing="4" alignment="CENTER_LEFT" managed="false" visible="false">
+        <Label fx:id="redPlayerLabel" text="" style="-fx-text-fill: #c75450; -fx-font-weight: bold;"/>
+        <Label text=" - " styleClass="text-muted"/>
+        <Label fx:id="blackPlayerLabel" text="" style="-fx-text-fill: #1a1a1a; -fx-font-weight: bold;"/>
     </HBox>
 
     <!-- 中间：副标题 -->
-    <Label fx:id="subtitleLabel" text="Subtitle" styleClass="text-small,text-muted" wrapText="true" maxWidth="Infinity"/>
+    <Label fx:id="subtitleLabel" text="Subtitle" styleClass="text-muted" wrapText="true" maxWidth="Infinity"/>
 
     <!-- 元信息行 -->
     <HBox spacing="10">
-        <Label fx:id="metaLeftLabel" text="" styleClass="text-small,text-subtle"/>
+        <Label fx:id="metaLeftLabel" text="" styleClass="text-muted"/>
         <Region HBox.hgrow="ALWAYS"/>
-        <Label fx:id="metaRightLabel" text="" styleClass="text-small,text-subtle"/>
+        <Label fx:id="metaRightLabel" text="" styleClass="text-muted"/>
     </HBox>
 
     <!-- 底部：动态按钮区 -->

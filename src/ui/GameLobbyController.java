@@ -2,6 +2,7 @@ package ui;
 
 import client.HttpsClient;
 import client.TcpClient;
+import client.HttpsClient.SessionSummary;
 import javafx.application.Platform;
 import javafx.concurrent.Task;
 import javafx.fxml.FXML;
@@ -18,6 +19,7 @@ import ui.components.SessionCardController;
 import ui.components.SessionCardModel;
 import ui.LobbyStateManager.LobbyState;
 import ui.LobbyStateManager.ChangeReason;
+import ui.components.ModernDialog;
 
 import java.net.URL;
 import java.lang.reflect.RecordComponent;
@@ -125,10 +127,15 @@ public class GameLobbyController implements Initializable, LobbyStateManager.Sta
                 var s = newState.ongoingSession();
                 gamePaneController.setSessionId(s.sessionId());
                 gamePaneController.setFen(s.fenCode());
+                gamePaneController.setRedPlayerName(s.redPlayerName());
+                gamePaneController.setBlackPlayerName(s.blackPlayerName());
             } else if (newState.hasPending()) {
                 var p = newState.pendingSession();
                 gamePaneController.setSessionId(p.sessionId());
                 if (p.fenCode() != null) gamePaneController.setFen(p.fenCode());
+                // pending session 玩家名称设置
+                gamePaneController.setRedPlayerName(null);
+                gamePaneController.setBlackPlayerName(null);
             }
         }
     }
@@ -208,7 +215,7 @@ public class GameLobbyController implements Initializable, LobbyStateManager.Sta
             Platform.runLater(() -> {
                 if (result instanceof HttpsClient.SessionsResult.Success s) {
                     historyTotal = readInt(s, "total");
-                    renderHistoryCards(readList(s, "sessions", HttpsClient.SessionSummary.class));
+                    renderHistoryCards(readList(s, "sessions", SessionSummary.class));
                     updatePaginationLabel();
                 } else if (result instanceof HttpsClient.SessionsResult.Failure f) {
                     ModernDialog.showError(Main.getPrimaryStage(), "加载失败", f.error());
@@ -223,18 +230,21 @@ public class GameLobbyController implements Initializable, LobbyStateManager.Sta
         new Thread(task, "history-loader").start();
     }
 
-    private void renderHistoryCards(List<HttpsClient.SessionSummary> sessions) {
+    private void renderHistoryCards(List<SessionSummary> sessions) {
         if (sessionCardList == null) return;
         sessionCardList.getChildren().clear();
 
         List<SessionCardModel> models = new ArrayList<>();
-        for (HttpsClient.SessionSummary s : sessions) {
+        for (SessionSummary s : sessions) {
             String sessionId = readString(s, "sessionId");
-            String opponent = opponentOf(s);
+            String redPlayerName = readStringOrEmpty(s, "redPlayerName");
+            String blackPlayerName = readStringOrEmpty(s, "blackPlayerName");
             String status = readStringOrEmpty(s, "status");
             String createdAt = readStringOrEmpty(s, "createdAt");
+            int idx = createdAt.lastIndexOf(':');
+            createdAt = idx > 0 ? createdAt.substring(0, idx) : createdAt;
             String fenCode = readString(s, "fenCode");
-            models.add(SessionCardModel.fromHistory(sessionId, opponent, status, createdAt, fenCode));
+            models.add(SessionCardModel.fromHistory(sessionId, redPlayerName, blackPlayerName, status, createdAt, fenCode));
         }
 
         for (SessionCardModel m : models) {
@@ -242,17 +252,6 @@ public class GameLobbyController implements Initializable, LobbyStateManager.Sta
         }
 
         showEmptyIfNeeded(models.isEmpty(), "暂无历史对局");
-    }
-
-    private static String opponentOf(HttpsClient.SessionSummary s) {
-        var me = Main.getCurrentUser();
-        String myId = me != null ? me.id().toString() : "";
-        String redId = readString(s, "redPlayerId");
-        String blackId = readString(s, "blackPlayerId");
-        if (myId.equals(redId)) return blackId;
-        if (myId.equals(blackId)) return redId;
-        // 未登录或不在该对局中：退化为显示双方 id
-        return (redId != null ? redId : "RED") + " vs " + (blackId != null ? blackId : "BLACK");
     }
 
     private void updatePaginationLabel() {
@@ -282,8 +281,6 @@ public class GameLobbyController implements Initializable, LobbyStateManager.Sta
             loadHistorySessions();
         }
     }
-
-    // ===== 新对局 =====
 
     @FXML
     private void onCreateNewGame() {
@@ -348,9 +345,6 @@ public class GameLobbyController implements Initializable, LobbyStateManager.Sta
         }
     }
 
-    /**
-     * 由 ClientEventListener 调用：PendingSession 创建后发送待处理邀请
-     */
     public void onPendingSessionCreated(TcpClient.PendingSessionInfo session) {
         Platform.runLater(() -> {
             if (pendingInviteTarget != null && !pendingInviteTarget.isBlank()) {
@@ -360,10 +354,6 @@ public class GameLobbyController implements Initializable, LobbyStateManager.Sta
             }
         });
     }
-
-    /**
-     * 刷新"新对局"列表，基于 LobbyStateManager 的当前状态
-     */
     private void refreshNewGameList() {
         if (sessionCardList == null) return;
         sessionCardList.getChildren().clear();
@@ -371,17 +361,14 @@ public class GameLobbyController implements Initializable, LobbyStateManager.Sta
         LobbyState state = stateManager.getState();
         List<SessionCardModel> models = new ArrayList<>();
 
-        // 进行中的对局
         if (state.hasOngoing()) {
             models.add(SessionCardModel.fromOngoing(state.ongoingSession()));
         }
 
-        // 待开始的对局
         if (state.hasPending()) {
             models.add(SessionCardModel.fromPending(state.pendingSession()));
         }
 
-        // 收到的邀请
         for (var inv : state.invitations()) {
             models.add(SessionCardModel.fromInvitation(inv));
         }
@@ -417,6 +404,9 @@ public class GameLobbyController implements Initializable, LobbyStateManager.Sta
         if (gamePaneController == null || model == null) return;
         gamePaneController.setSessionId(model.sessionId());
         if (model.previewFen() != null) gamePaneController.setFen(model.previewFen());
+        
+        // 清空历史记录
+        gamePaneController.clearHistory();
 
         String primary = switch (model.phase()) {
             case HISTORY -> "进入回放";
@@ -425,14 +415,118 @@ public class GameLobbyController implements Initializable, LobbyStateManager.Sta
             case INVITATION -> "查看邀请";
         };
         gamePaneController.setPrimaryButtonText(primary);
+        
+        // 如果是历史对局，请求详情并显示完整对局记录
+        if (model.phase() == SessionCardModel.Phase.HISTORY) {
+            loadSessionDetail(model.sessionId());
+        }
 
         gamePaneController.setOnPrimaryAction(() -> {
             if (model.phase() == SessionCardModel.Phase.HISTORY) {
-                ModernDialog.showInfo(Main.getPrimaryStage(), "提示", "回放加载（待实现）：请先使用旧回放入口");
+                // 历史对局回放暂时保持简单提示
+                ModernDialog.showInfo(Main.getPrimaryStage(), "提示", "可在左侧历史记录中点击查看对应局面");
+            } else if (model.phase() == SessionCardModel.Phase.ONGOING) {
+                // 从 stateManager 获取 ongoing session 并设置到 ClientEventListener
+                var state = stateManager.getState();
+                if (state != null && state.hasOngoing()) {
+                    ClientEventListener.getInstance().setPendingGameStart(state.ongoingSession());
+                    Main.switchTo(Main.AppScene.CHESSBOARD);
+                } else {
+                    ModernDialog.showError(Main.getPrimaryStage(), "错误", "没有进行中的对局");
+                }
             } else {
                 Main.switchTo(Main.AppScene.CHESSBOARD);
             }
         });
+    }
+    
+    // 缓存当前历史对局的 FEN 列表（用于回放）
+    private List<String> currentHistoryFenList = new ArrayList<>();
+    
+    /**
+     * 加载历史对局详情
+     */
+    private void loadSessionDetail(String sessionId) {
+        Task<HttpsClient.SessionDetailResult> task = new Task<>() {
+            @Override
+            protected HttpsClient.SessionDetailResult call() {
+                HttpsClient httpsClient = Main.getHttpsClient();
+                if (httpsClient == null) return null;
+                return httpsClient.getSessionDetail(sessionId);
+            }
+        };
+        
+        task.setOnSucceeded(e -> {
+            var result = task.getValue();
+            if (result == null) return;
+            
+            if (result instanceof HttpsClient.SessionDetailResult.Success success) {
+                // 解析走步历史
+                List<String> moveNotations = new ArrayList<>();
+                currentHistoryFenList.clear();
+                currentHistoryFenList.add(core.Board.INITIAL_CODE.toString()); // 初始局面
+                
+                String currentFen = core.Board.INITIAL_CODE.toString();
+                
+                for (var action : success.actions()) {
+                    if (action instanceof HttpsClient.ActionRecord.Move move) {
+                        // 使用中文表示法
+                        String notation = move.notationChn() != null ? move.notationChn() 
+                            : String.format("(%d,%d)->(%d,%d)", move.fromX(), move.fromY(), move.toX(), move.toY());
+                        moveNotations.add(notation);
+                        
+                        // 应用走步获取新 FEN
+                        try {
+                            core.Board board = new core.Board(new core.FENCode(currentFen));
+                            core.Location from = new core.Location(move.fromX(), move.fromY());
+                            core.Location to = new core.Location(move.toX(), move.toY());
+                            core.PieceOnBoard piece = board.at(from);
+                            if (piece != null) {
+                                board.move(new core.MoveOnBoard(piece, to));
+                                currentFen = new core.FENCode(board).toString();
+                            }
+                        } catch (Exception ex) {
+                            // 保持上一个 FEN
+                        }
+                        currentHistoryFenList.add(currentFen);
+                    } else if (action instanceof HttpsClient.ActionRecord.Init init) {
+                        if (init.fenCode() != null && !init.fenCode().isEmpty()) {
+                            currentHistoryFenList.set(0, init.fenCode());
+                            currentFen = init.fenCode();
+                        }
+                    }
+                }
+                
+                // 更新历史列表
+                gamePaneController.setHistoryMoves(moveNotations);
+                
+                // 设置点击回调 - 跳转到对应局面
+                gamePaneController.setOnHistorySelected(index -> {
+                    if (index >= 0 && index < currentHistoryFenList.size()) {
+                        // 点击的是第 index 步，对应 FEN 列表的 index+1 位置
+                        int fenIndex = index + 1;
+                        if (fenIndex < currentHistoryFenList.size()) {
+                            gamePaneController.setFen(currentHistoryFenList.get(fenIndex));
+                        }
+                    }
+                });
+                
+                // 设置玩家名称
+                if (success.session() != null) {
+                    gamePaneController.setRedPlayerName(success.session().redPlayerName());
+                    gamePaneController.setBlackPlayerName(success.session().blackPlayerName());
+                }
+                
+            } else if (result instanceof HttpsClient.SessionDetailResult.Failure failure) {
+                System.err.println("获取对局详情失败: " + failure.error());
+            }
+        });
+        
+        task.setOnFailed(e -> {
+            System.err.println("获取对局详情异常: " + task.getException());
+        });
+        
+        new Thread(task).start();
     }
 
     /**
@@ -451,8 +545,6 @@ public class GameLobbyController implements Initializable, LobbyStateManager.Sta
             }
             case SessionCardAction.Decline decline -> {
                 tcpClient.declineInvitation(decline.sessionId());
-                // 本地状态更新将由 ServerEvent.InvitationDeclined (或类似确认) 触发
-                // 但为了即时反馈，也可以先移除
                 stateManager.onInvitationRemoved(decline.sessionId());
             }
             case SessionCardAction.Invite invite -> {
@@ -470,11 +562,17 @@ public class GameLobbyController implements Initializable, LobbyStateManager.Sta
                 tcpClient.quitPending(quit.sessionId());
             }
             case SessionCardAction.Ready ready -> {
-                // currentlyReady 表示当前状态，点击后切换到相反状态
                 tcpClient.setReady(ready.sessionId(), !ready.currentlyReady());
             }
             case SessionCardAction.Continue cont -> {
-                Main.switchTo(Main.AppScene.CHESSBOARD);
+                // 从 stateManager 获取 ongoing session 并设置到 ClientEventListener
+                var state = stateManager.getState();
+                if (state != null && state.hasOngoing()) {
+                    ClientEventListener.getInstance().setPendingGameStart(state.ongoingSession());
+                    Main.switchTo(Main.AppScene.CHESSBOARD);
+                } else {
+                    ModernDialog.showError(Main.getPrimaryStage(), "错误", "没有进行中的对局");
+                }
             }
             case SessionCardAction.Replay replay -> {
                 ModernDialog.showInfo(Main.getPrimaryStage(), "提示", "回放（待实现）");

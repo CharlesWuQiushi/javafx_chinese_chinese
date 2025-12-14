@@ -12,6 +12,7 @@ import javafx.scene.layout.*;
 import javafx.scene.layout.RowConstraints;
 import javafx.geometry.Pos;
 import javafx.scene.shape.Rectangle;
+import ui.ResourcesManager;
 
 /**
  * Lobby 左侧“棋局面板”：棋盘预览 + 操作条 + 历史/计时占位。
@@ -33,18 +34,18 @@ public class GamePaneController {
     @FXML private BorderPane root;
 
     // 中间：棋盘背景（预览）
-    @FXML private Region boardPreviewPane;
     @FXML private StackPane boardCanvas;
     @FXML private ImageView boardBackground;
 
-    // 下方：操作条
-    @FXML private ToolBar actionBar;
+    // 下方：操作按钮
     @FXML private Button btnStartOrContinue;
     @FXML private Button btnUndo;
     @FXML private Button btnDraw;
     @FXML private Button btnResign;
 
-    // 右侧：历史/计时占位
+    // 右侧：玩家信息 + 历史/计时
+    @FXML private Label redPlayerLabel;
+    @FXML private Label blackPlayerLabel;
     @FXML private Label modeLabel;
     @FXML private Label sessionLabel;
     @FXML private Label fenStatusLabel;
@@ -58,22 +59,20 @@ public class GamePaneController {
 
     // 棋盘预览：叠加在背景上的棋子层
     private GridPane pieceLayer;
-    private static final String PIECE_IMAGE_BASE = "/img/qizi/";
-
     // 让棋子层严格跟随背景图的“可见区域”（避免按容器算导致拉伸/留白时偏移）
+    private static final int BOARD_WIDTH = 600;
+    private static final int BOARD_HEIGHT = 700;
+    
     private Rectangle pieceLayerClip;
 
     @FXML
     private void initialize() {
         try {
-            Image boardImage = new Image("/img/board_new.png");
+            Image boardImage = ResourcesManager.CHESSBOARD_BG;
             boardBackground.setImage(boardImage);
-            boardBackground.setPreserveRatio(true);
-            // 背景图片：宽/高最大为容器 100%，同时保持比例
-            if (boardCanvas != null) {
-                boardBackground.fitWidthProperty().bind(boardCanvas.widthProperty());
-                boardBackground.fitHeightProperty().bind(boardCanvas.heightProperty());
-            }
+            boardBackground.setPreserveRatio(false);
+            boardBackground.setFitWidth(BOARD_WIDTH);
+            boardBackground.setFitHeight(BOARD_HEIGHT);
         } catch (Exception e) {
             // ignore - preview only
         }
@@ -93,26 +92,12 @@ public class GamePaneController {
         pieceLayer.setPickOnBounds(false);
         pieceLayer.setAlignment(Pos.CENTER);
 
-        // 让棋子层大小跟随 **背景图的实际显示尺寸**（而非容器尺寸）
-        // ImageView 在 preserveRatio=true 时，boundsInParent 反映真实渲染区域
-        pieceLayer.prefWidthProperty().bind(
-            javafx.beans.binding.Bindings.createDoubleBinding(
-                () -> boardBackground.getBoundsInParent().getWidth(),
-                boardBackground.boundsInParentProperty()
-            )
-        );
-        pieceLayer.prefHeightProperty().bind(
-            javafx.beans.binding.Bindings.createDoubleBinding(
-                () -> boardBackground.getBoundsInParent().getHeight(),
-                boardBackground.boundsInParentProperty()
-            )
-        );
-        pieceLayer.maxWidthProperty().bind(pieceLayer.prefWidthProperty());
-        pieceLayer.maxHeightProperty().bind(pieceLayer.prefHeightProperty());
+        // 固定尺寸
+        pieceLayer.setPrefSize(BOARD_WIDTH, BOARD_HEIGHT);
+        pieceLayer.setMinSize(BOARD_WIDTH, BOARD_HEIGHT);
+        pieceLayer.setMaxSize(BOARD_WIDTH, BOARD_HEIGHT);
 
-        pieceLayerClip = new Rectangle();
-        pieceLayerClip.widthProperty().bind(pieceLayer.widthProperty());
-        pieceLayerClip.heightProperty().bind(pieceLayer.heightProperty());
+        pieceLayerClip = new Rectangle(BOARD_WIDTH, BOARD_HEIGHT);
         pieceLayer.setClip(pieceLayerClip);
 
         // 10 行 x 9 列
@@ -169,6 +154,24 @@ public class GamePaneController {
     }
 
     /**
+     * 设置红方玩家名称
+     */
+    public void setRedPlayerName(String name) {
+        if (redPlayerLabel != null) {
+            redPlayerLabel.setText(name == null || name.isEmpty() ? "--" : name);
+        }
+    }
+
+    /**
+     * 设置黑方玩家名称
+     */
+    public void setBlackPlayerName(String name) {
+        if (blackPlayerLabel != null) {
+            blackPlayerLabel.setText(name == null || name.isEmpty() ? "--" : name);
+        }
+    }
+
+    /**
      * 设置预览局面（FEN）。当前仅校验并展示。
      */
     public void setFen(String fen) {
@@ -209,6 +212,10 @@ public class GamePaneController {
         String[] rows = boardPart.split("/");
         if (rows.length != Board.HEIGHT) throw new IllegalArgumentException("Invalid FEN rows");
 
+        double cellWidth = (double) BOARD_WIDTH / Board.WIDTH;
+        double cellHeight = (double) BOARD_HEIGHT / Board.HEIGHT;
+        double pieceSize = Math.min(cellWidth, cellHeight) * 0.7;
+        
         for (int y = 0; y < Board.HEIGHT; y++) {
             int x = 0;
             for (char c : rows[y].toCharArray()) {
@@ -220,13 +227,14 @@ public class GamePaneController {
 
                 PieceOnSide pos = FENCode.decodePiece(c);
                 if (pos != null) {
-                    Image img = loadPieceImage(pos);
+                    Image img = ResourcesManager.getImage(pos);
                     if (img != null) {
                         ImageView iv = new ImageView(img);
                         iv.setPreserveRatio(true);
-                        // 棋子宽高 = 格子 * 0.7（以背景图可见尺寸为基准）
-                        iv.fitWidthProperty().bind(pieceLayer.widthProperty().divide(Board.WIDTH).multiply(0.7));
-                        iv.fitHeightProperty().bind(pieceLayer.heightProperty().divide(Board.HEIGHT).multiply(0.7));
+                        iv.setFitWidth(pieceSize);
+                        iv.setFitHeight(pieceSize);
+                        // 添加阴影效果
+                        iv.setEffect(new javafx.scene.effect.DropShadow(12, 3, 4, javafx.scene.paint.Color.rgb(0, 0, 0, 0.5)));
                         pieceLayer.add(iv, x, y);
                         GridPane.setHalignment(iv, javafx.geometry.HPos.CENTER);
                         GridPane.setValignment(iv, javafx.geometry.VPos.CENTER);
@@ -235,36 +243,6 @@ public class GamePaneController {
                 x++;
             }
             if (x != Board.WIDTH) throw new IllegalArgumentException("Invalid row width");
-        }
-    }
-
-    /**
-     * 将 PieceOnSide 映射到现有资源：/img/qizi/{A-G 或 a-g}.png
-     */
-    private static Image loadPieceImage(PieceOnSide pos) {
-        if (pos == null || pos.getPieceT() == null || pos.getSide() == null) return null;
-
-        char key = switch (pos.getPieceTypeName()) {
-            case "General" -> 'a';
-            case "Advisor" -> 'b';
-            case "Elephant" -> 'c';
-            case "Horse" -> 'd';
-            case "Chariot" -> 'e';
-            case "Cannon" -> 'f';
-            case "Soldier" -> 'g';
-            default -> 0;
-        };
-        if (key == 0) return null;
-
-        boolean red = pos.getSide().name().equals("RED");
-        String filename = red
-            ? ("" + Character.toLowerCase(key) + Character.toLowerCase(key) + ".png")
-            : ("" + Character.toUpperCase(key) + ".png");
-
-        try {
-            return new Image(PIECE_IMAGE_BASE + filename);
-        } catch (Exception e) {
-            return null;
         }
     }
 
@@ -288,5 +266,37 @@ public class GamePaneController {
                 if (r != null) r.run();
             });
         }
+    }
+
+    /**
+     * 清空历史记录列表
+     */
+    public void clearHistory() {
+        if (historyList != null) {
+            historyList.getItems().clear();
+        }
+    }
+
+    /**
+     * 设置历史记录列表（用于历史对局回放）
+     */
+    public void setHistoryMoves(java.util.List<String> moves) {
+        if (historyList == null) return;
+        historyList.getItems().clear();
+        if (moves != null) {
+            historyList.getItems().addAll(moves);
+        }
+    }
+
+    /**
+     * 设置历史记录列表选择回调（用于回放时跳转到指定步骤）
+     */
+    public void setOnHistorySelected(java.util.function.Consumer<Integer> callback) {
+        if (historyList == null) return;
+        historyList.getSelectionModel().selectedIndexProperty().addListener((o, oldV, newV) -> {
+            if (callback != null && newV != null && newV.intValue() >= 0) {
+                callback.accept(newV.intValue());
+            }
+        });
     }
 }

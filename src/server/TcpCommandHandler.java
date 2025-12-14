@@ -16,6 +16,7 @@ import static server.JsonHelpers.*;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.sql.SQLException;
 
 /**
  * TCP 命令处理器
@@ -170,10 +171,10 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
         // 发送邀请通知
         ObjectNode inviteMsg = pending.toJsonNode()
                 .put("type", "SESSION_INVITE")
-                .put("message", "You have been invited to a game by " + user.username);
+                .put("message", user.username + " 邀请你进行对局");
         ConnectionRegistry.sendToUser(targetUser.getUserID(), inviteMsg.toString());
 
-        sendResponse(ctx, "INVITE_SENT", "Invitation sent to " + targetUsername);
+        sendResponse(ctx, "INVITE_SENT", "{\"target_username\": \"" + targetUsername + "\"}");
     }
 
     private void handleJoin(ChannelHandlerContext ctx, JsonNode json, User user) throws Exception {
@@ -201,7 +202,7 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
             ObjectNode cancelMsg = mapper.createObjectNode()
                 .put("type", "INVITATION_AUTO_DECLINED")
                 .put("session_id", cp.sessionId.toString())
-                .put("reason", user.username + " accepted another invitation");
+                .put("reason", user.username + " 已接受其他邀请");
             ConnectionRegistry.sendToUser(cp.creatorId, cancelMsg.toString());
         }
 
@@ -211,7 +212,7 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
                 .put("session_id", sessionId.toString())
                 .put("username", user.username)
                 .put("user_id", user.getUserID().toString())
-                .put("message", user.username + " has joined. Both players please send READY.");
+                .put("message", user.username + " 已加入，请双方发送准备指令");
         ConnectionRegistry.broadcastToSession(sessionId, joinedMsg.toString());
     }
 
@@ -275,10 +276,11 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
             return;
         }
 
+        SessionRepository.createSession(session);
         GameSessionManager.registerSession(session);
-        ObjectNode startMsg = session.toJsonNode(false)
+        ObjectNode startMsg = session.toJsonNode(true)
             .put("type", "GAME_START")
-            .put("message", "Game started! Red moves first.");
+            .put("message", "对局开始！红方先行。");
         ConnectionRegistry.broadcastToSession(sessionId, startMsg.toString());
     }
 
@@ -302,10 +304,10 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
             .put("type", "SESSION_CANCELLED")
             .put("session_id", sessionIdStr)
             .put("cancelled_by", user.username)
-            .put("message", "Session cancelled by creator " + user.username);
+            .put("message", user.username + " 已取消对局");
         ConnectionRegistry.broadcastToSession(sessionId, cancelMsg.toString());
         ConnectionRegistry.clearSession(sessionId);
-        sendResponse(ctx, "SESSION_ABANDONED", "Session abandoned successfully");
+        sendResponse(ctx, "SESSION_ABANDONED", "对局已取消");
     }
 
     private void handleDecline(ChannelHandlerContext ctx, JsonNode json, User user) throws Exception {
@@ -329,12 +331,12 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
             .put("session_id", sessionIdStr)
             .put("declined_by", user.username)
             .put("declined_by_id", user.getUserID().toString())
-            .put("message", user.username + " declined the invitation");
+            .put("message", user.username + " 拒绝了邀请");
         ConnectionRegistry.sendToUser(pending.getCreatorId(), declineMsg.toString());
-        sendResponse(ctx, "INVITATION_DECLINED", "Invitation declined");
+        sendResponse(ctx, "INVITATION_DECLINED", "已拒绝邀请");
     }
 
-    // ==================== Phase 2: Gameplay ====================
+    // PHASE 2: Gameplay
 
     private Session validateSessionAccess(ChannelHandlerContext ctx, JsonNode json, User user) throws Exception {
         String sessionIdStr = getString(json, "session_id");
@@ -399,7 +401,7 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
             // 检查是否将军
             if (verdict == Verdict.CHECK) {
                 moveMsg.put("is_check", true);
-                moveMsg.put("message", "Check!");
+                moveMsg.put("message", "将军！");
             }
 
             ConnectionRegistry.broadcastToSession(sessionId, moveMsg.toString());
@@ -440,8 +442,8 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
                 sendError(ctx, "UNDO_DISABLED", "Undo is disabled in timed games");
                 return;
             }
-            boolean success = session.undo(user.getUserID());
-            if (!success) {
+            int undoSteps = session.undo(user.getUserID());
+            if (undoSteps == 0) {
                 sendError(ctx, "UNDO_FAILED", "Cannot undo: no moves to undo.");
                 return;
             }
@@ -454,7 +456,8 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
                 .put("player_id", user.getUserID().toString())
                 .put("fen_code", new FENCode(session).toString())
                 .put("current_side", session.getCurrentSide().name())
-                .put("move_count", session.getBoardHistorySize() - 1); // 悔棋后的步数
+                .put("move_count", session.getBoardHistorySize() - 1) // 悔棋后的步数
+                .put("undo_steps", undoSteps); // 悔棋了几步
             ConnectionRegistry.broadcastToSession(session.getSessionID(), undoMsg.toString());
         }
     }
@@ -472,13 +475,15 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
             session.requestDraw(user.getUserID());
             ActionRepository.saveWithAutoNumber(session.getSessionID(), new DoDrawRequest(user.getUserID()));
 
+            UUID opponentId = session.getOpponentPlayerID(user.getUserID());
             ObjectNode drawReqMsg = mapper.createObjectNode()
                 .put("type", "DRAW_REQUEST")
                 .put("session_id", session.getSessionID().toString())
                 .put("player_id", user.getUserID().toString())
-                .put("message", "Opponent requests a draw. Reply with DRAW_REPLY.");
+                .put("message", "对手请求和棋，请回复 DRAW_REPLY。");
 
-            ConnectionRegistry.broadcastToSession(session.getSessionID(), drawReqMsg.toString());
+            // Only send to opponent, not back to requester
+            ConnectionRegistry.sendToUser(opponentId, drawReqMsg.toString());
 
         }
     }
@@ -495,7 +500,7 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
                         "Cannot reply to draw request sent by yourself or by nobody.");
                 return;
             }
-            session.requestDraw(null);
+            session.requestDraw(user.getUserID());
             ActionRepository.saveWithAutoNumber(session.getSessionID(), new DoDrawReply(user.getUserID(), accepted));
 
             ObjectNode drawReplyMsg = mapper.createObjectNode()
@@ -506,10 +511,10 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
 
             if (accepted) {
                 drawReplyMsg.put("result", "DRAW");
-                drawReplyMsg.put("message", "Game ended in a draw by agreement.");
+                drawReplyMsg.put("message", "双方同意和棋，对局结束。");
                 endSession(session, "REQUESTED_DRAW", Verdict.ONGOING);
             } else {
-                drawReplyMsg.put("message", "Draw request declined. Game continues.");
+                drawReplyMsg.put("message", "和棋请求被拒绝，对局继续。");
             }
 
             ConnectionRegistry.broadcastToSession(session.getSessionID(), drawReplyMsg.toString());
@@ -533,7 +538,7 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
                 .put("player_id", user.getUserID().toString())
                 .put("winner_id", winnerId.toString())
                 .put("result", result)
-                .put("message", "Game ended. " + user.username + " resigned.");
+                .put("message", "对局结束。" + user.username + " 认输。");
             ConnectionRegistry.broadcastToSession(session.getSessionID(), resignMsg.toString());
 
             endSession(session, result, Verdict.ONGOING);
@@ -547,7 +552,7 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
         synchronized (session) {
             ObjectNode stateMsg = mapper.createObjectNode();
             stateMsg.put("type", "GAME_STATE");
-            stateMsg.setAll(session.toJsonNode(false));
+            stateMsg.setAll(session.toJsonNode(true));
             sendJson(ctx, stateMsg);
         }
     }

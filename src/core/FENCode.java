@@ -81,25 +81,42 @@ public class FENCode {
     public void decodeToBoard (Board board) {
         if (board == null)
             throw new IllegalArgumentException ("Board cannot be null.");
-        var rows = data.split ("/");
+        
+        // 先清空棋盘
+        for (int x = 0; x < Board.WIDTH; x++) {
+            for (int y = 0; y < Board.HEIGHT; y++) {
+                board.getBoard()[x][y] = null;
+            }
+        }
+        
+        // 分离棋盘部分（FEN 格式: 棋盘 走子方 ... ）
+        String boardPart = data.split(" ")[0];
+        var rows = boardPart.split("/");
+        
         PieceOnBoard[] redOnBoards = board.redOnBoards;
         PieceOnBoard[] blackOnBoards = board.blackOnBoards;
+        // 清空棋子数组
+        for (int i = 0; i < redOnBoards.length; i++) redOnBoards[i] = null;
+        for (int i = 0; i < blackOnBoards.length; i++) blackOnBoards[i] = null;
+        
         int rcnt = 0, bcnt = 0;
-        for (int y = 0; y < Board.HEIGHT; y++) {
+        for (int y = 0; y < Board.HEIGHT && y < rows.length; y++) {
             int x = 0;
             for (char c : rows[y].toCharArray()) {
                 if (Character.isDigit(c)) {
                     x += Integer.parseInt(c + "");
                 } else if (Character.isLetter(c)) {
                     PieceOnSide pos = decodePiece (c);
-                    if (pos != null) {
+                    if (pos != null && x < Board.WIDTH) {
                         board.getBoard()[x][y] = new PieceOnBoard (
                             board, pos.T, pos.getSide(), x, y
                         );
                         if (pos.getSide() == Side.RED) {
-                            redOnBoards[rcnt++] = board.getBoard()[x][y];
+                            if (rcnt < redOnBoards.length)
+                                redOnBoards[rcnt++] = board.getBoard()[x][y];
                         } else {
-                            blackOnBoards[bcnt++] = board.getBoard()[x][y];
+                            if (bcnt < blackOnBoards.length)
+                                blackOnBoards[bcnt++] = board.getBoard()[x][y];
                         }
                     }
                     x++;

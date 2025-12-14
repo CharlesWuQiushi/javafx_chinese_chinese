@@ -75,7 +75,7 @@ public class TcpClient implements AutoCloseable {
                        String fenCode, String currentSide, int moveCount,
                        boolean isCheck, String verdict) implements ServerEvent.GameEvent {}
     public record Undo(String sessionId, String playerId, String fenCode, 
-                       String currentSide, int moveCount) implements ServerEvent.GameEvent {}
+                       String currentSide, int moveCount, int undoSteps) implements ServerEvent.GameEvent {}
     public record DrawRequest(String sessionId, String playerId) implements ServerEvent.GameEvent {}
     public record DrawReply(String sessionId, String playerId, boolean accepted, 
                             String result, String message) implements ServerEvent.GameEvent {}
@@ -119,7 +119,9 @@ public class TcpClient implements AutoCloseable {
     public record GameSessionInfo(
         String sessionId,
         String redPlayerId,
+        String redPlayerName,
         String blackPlayerId,
+        String blackPlayerName,
         boolean isTimed,
         int durationPerSide,
         int durationPerMove,
@@ -453,7 +455,8 @@ public class TcpClient implements AutoCloseable {
                 getString(json, "player_id"),
                 getString(json, "fen_code"),
                 getString(json, "current_side"),
-                getInt(json, "move_count"));
+                getInt(json, "move_count"),
+                getInt(json, "undo_steps"));
             case "DRAW_REQUEST" -> new DrawRequest(
                 getString(json, "session_id"),
                 getString(json, "player_id"));
@@ -535,7 +538,9 @@ public class TcpClient implements AutoCloseable {
         return new GameSessionInfo(
             getString(json, "session_id"),
             getString(json, "red_player_id"),
+            getString(json, "red_player_name", null),
             getString(json, "black_player_id"),
+            getString(json, "black_player_name", null),
             getBoolean(json, "is_timed"),
             getInt(json, "duration_per_side"),
             getInt(json, "duration_per_move"),

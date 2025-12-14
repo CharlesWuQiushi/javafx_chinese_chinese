@@ -3,6 +3,9 @@
  * 目标：只做布局/容器补充；控件皮肤与排版主要依赖 atlanta-nord-light.css。
  */
 
+/* 导入棋盘样式以统一风格 */
+@import url("chessboard.css");
+
 .lobby-root {
     -fx-background-color: -color-bg-default;
 }
@@ -16,9 +19,7 @@
 /* 右侧列表卡片容器 */
 .session-card {
     -fx-background-color: -color-bg-subtle;
-    -fx-background-radius: 10;
     -fx-border-color: -color-border-default;
-    -fx-border-radius: 10;
 }
 
 .session-card:hover {
@@ -27,4 +28,14 @@
 
 .game-pane {
     -fx-background-color: transparent;
+}
+
+/* ========== 对话框样式 ========== */
+.dialog-pane {
+    -fx-padding: 20;
+    -fx-background-color: -color-bg-default;
+}
+
+.dialog-pane > .content {
+    -fx-padding: 10 0;
 }

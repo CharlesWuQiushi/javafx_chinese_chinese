@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.Objects;
 
 public abstract class Piece {
-    protected static char symbolRed, symbolBlack, engSymbolRed, engSymbolBlack;
+    protected char symbolRed, symbolBlack, engSymbolRed, engSymbolBlack;
     public static final int TOTAL_TYPE_COUNT = 7;
     public final int COUNT_PER_SIDE;
     public final boolean IS_LINEAR;

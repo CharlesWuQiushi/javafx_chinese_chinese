@@ -14,26 +14,15 @@ import java.security.cert.X509Certificate;
 import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
+import static server.JsonHelpers.*;
 
-/**
- * HTTPS 客户端
- * 用于与服务器进行 HTTPS 通信（注册、登录、查询对局等）
- * 使用 Java 25 现代特性：sealed interface、record、模式匹配
- */
 public class HttpsClient implements AutoCloseable {
 
     private static final ObjectMapper mapper = new ObjectMapper();
     private final HttpClient httpClient;
     private final String baseUrl;
-
-    // 当前登录用户信息
     private ClientUser currentUser;
 
-    // ==================== Sealed Result Types ====================
-
-    /**
-     * API 结果的密封接口 - 所有 API 结果都实现此接口
-     */
     public sealed interface ApiResult permits RegisterResult, LoginResult, SessionsResult, SessionDetailResult {
         boolean success();
         String error();
@@ -41,7 +30,6 @@ public class HttpsClient implements AutoCloseable {
         default boolean failed() { return !success(); }
     }
 
-    /** 注册结果 */
     public sealed interface RegisterResult extends ApiResult 
         permits RegisterResult.Success, RegisterResult.Failure {
         
@@ -57,7 +45,6 @@ public class HttpsClient implements AutoCloseable {
         }
     }
 
-    /** 登录结果 */
     public sealed interface LoginResult extends ApiResult 
         permits LoginResult.Success, LoginResult.Failure {
         
@@ -73,7 +60,6 @@ public class HttpsClient implements AutoCloseable {
         }
     }
 
-    /** 对局列表结果 */
     public sealed interface SessionsResult extends ApiResult 
         permits SessionsResult.Success, SessionsResult.Failure {
         
@@ -91,7 +77,6 @@ public class HttpsClient implements AutoCloseable {
         }
     }
 
-    /** 对局详情结果 */
     public sealed interface SessionDetailResult extends ApiResult 
         permits SessionDetailResult.Success, SessionDetailResult.Failure {
         
@@ -109,37 +94,24 @@ public class HttpsClient implements AutoCloseable {
         }
     }
 
-    // ==================== Data Records ====================
-
-    /** 对局摘要 */
     public record SessionSummary(
         String sessionId,
         String redPlayerId,
+        String redPlayerName,
         String blackPlayerId,
+        String blackPlayerName,
         String currentSide,
         String fenCode,
         String status,
         String createdAt,
         String endedAt
     ) {
-        /** 简化构造器（无 fenCode 和 endedAt） */
-        public SessionSummary(String sessionId, String redPlayerId, String blackPlayerId,
-                              String currentSide, String status, String createdAt) {
-            this(sessionId, redPlayerId, blackPlayerId, currentSide, null, status, createdAt, null);
-        }
-
-        /** 带 fenCode 和 endedAt 的完整构造器 */
-        public SessionSummary withDetails(String fenCode, String endedAt) {
-            return new SessionSummary(sessionId, redPlayerId, blackPlayerId, currentSide, fenCode, status, createdAt, endedAt);
-        }
-
         @Override
         public String toString() {
             return "Session{%s..., status=%s}".formatted(sessionId.substring(0, 8), status);
         }
     }
 
-    /** 行动记录 - 使用密封接口表示不同类型 */
     public sealed interface ActionRecord permits ActionRecord.Init, ActionRecord.Move, ActionRecord.DrawReply, ActionRecord.Other {
         int actionId();
         int actionNumber();
@@ -171,33 +143,13 @@ public class HttpsClient implements AutoCloseable {
         }
     }
 
-    // ==================== 构造器 ====================
-
-    /**
-     * 创建 HTTPS 客户端
-     * @param host 服务器地址
-     * @param port 服务器端口
-     */
     public HttpsClient(String host, int port) {
         this.baseUrl = "https://" + host + ":" + port;
         this.httpClient = createTrustAllClient();
     }
-
-    /**
-     * 使用默认配置创建客户端 (localhost:8443)
-     */
     public HttpsClient() {
         this("localhost", 8443);
     }
-
-    // ==================== API 方法 ====================
-
-    /**
-     * 用户注册
-     * @param username 用户名 (3-20字符，字母/数字/_/-)
-     * @param password 密码 (6-64字符，需含大小写字母、数字、特殊字符)
-     * @return 注册结果
-     */
     public RegisterResult register(String username, String password) {
         var body = mapper.createObjectNode()
             .put("username", username)
@@ -206,25 +158,18 @@ public class HttpsClient implements AutoCloseable {
         try {
             var response = postRequest("/register", body);
             
-            if (response.path("success").asBoolean()) {
+            if (getBoolean(response, "success")) {
                 return new RegisterResult.Success(
-                    response.path("userId").asText(),
-                    response.path("message").asText("Registration successful")
+                    getString(response, "user_id"),
+                    getString(response, "message", "Registration successful")
                 );
             } else {
-                return new RegisterResult.Failure(response.path("error").asText("Unknown error"));
+                return new RegisterResult.Failure(getString(response, "error", "Unknown error"));
             }
         } catch (Exception e) {
             return new RegisterResult.Failure("Connection error: " + e.getMessage());
         }
     }
-
-    /**
-     * 用户登录
-     * @param username 用户名
-     * @param password 密码
-     * @return 登录结果
-     */
     public LoginResult login(String username, String password) {
         var body = mapper.createObjectNode()
             .put("username", username)
@@ -233,29 +178,21 @@ public class HttpsClient implements AutoCloseable {
         try {
             var response = postRequest("/login", body);
             
-            if (response.path("success").asBoolean()) {
-                String token = response.path("token").asText();
-                String userId = response.path("userId").asText();
+            if (getBoolean(response, "success")) {
+                String token = getString(response, "token");
+                String userId = getString(response, "user_id");
                 
                 // 保存当前用户信息
                 currentUser = new ClientUser(UUID.fromString(userId), username, token);
                 
                 return new LoginResult.Success(userId, token);
             } else {
-                return new LoginResult.Failure(response.path("error").asText("Unknown error"));
+                return new LoginResult.Failure(getString(response, "error", "Unknown error"));
             }
         } catch (Exception e) {
             return new LoginResult.Failure("Connection error: " + e.getMessage());
         }
     }
-
-    /**
-     * 查询对局列表
-     * @param opponentUsername 对手用户名 (可选，null 表示查询所有)
-     * @param start 起始索引 (0-based)
-     * @param end 结束索引 (inclusive)
-     * @return 对局列表结果
-     */
     public SessionsResult getSessions(String opponentUsername, int start, int end) {
         if (!isLoggedIn()) {
             return new SessionsResult.Failure("Not logged in");
@@ -273,39 +210,31 @@ public class HttpsClient implements AutoCloseable {
         try {
             var response = postRequest("/sessions", body);
             
-            if (response.path("success").asBoolean()) {
-                var sessionsArray = response.path("sessions");
+            if (getBoolean(response, "success")) {
+                var sessionsArray = response.get("sessions");
                 var sessions = new java.util.ArrayList<SessionSummary>(sessionsArray.size());
                 for (var node : sessionsArray) {
                     sessions.add(parseSessionSummary(node));
                 }
                 
                 return new SessionsResult.Success(
-                    response.path("total").asInt(),
-                    response.path("start").asInt(),
-                    response.path("end").asInt(),
+                    getInt(response, "total"),
+                    getInt(response, "start"),
+                    getInt(response, "end"),
                     List.copyOf(sessions)
                 );
             } else {
-                return new SessionsResult.Failure(response.path("error").asText("Unknown error"));
+                return new SessionsResult.Failure(getString(response, "error", "Unknown error"));
             }
         } catch (Exception e) {
             return new SessionsResult.Failure("Connection error: " + e.getMessage());
         }
     }
 
-    /**
-     * 查询对局列表（使用默认分页）
-     */
     public SessionsResult getSessions() {
         return getSessions(null, 0, 19);
     }
 
-    /**
-     * 查询对局详情
-     * @param sessionId 对局 ID
-     * @return 对局详情结果
-     */
     public SessionDetailResult getSessionDetail(String sessionId) {
         if (!isLoggedIn()) {
             return new SessionDetailResult.Failure("Not logged in");
@@ -318,59 +247,40 @@ public class HttpsClient implements AutoCloseable {
         try {
             var response = postRequest("/session", body);
             
-            if (response.path("success").asBoolean()) {
-                var sessionNode = response.path("session");
-                var session = parseSessionSummary(sessionNode).withDetails(
-                    sessionNode.path("fenCode").asText(null),
-                    sessionNode.has("endedAt") && !sessionNode.get("endedAt").isNull() 
-                        ? sessionNode.get("endedAt").asText() : null
-                );
-                
-                var actionsArray = response.path("actions");
+            if (getBoolean(response, "success")) {
+                var sessionNode = response.get("session");
+                var session = parseSessionSummary(sessionNode);
+
+                var actionsArray = response.get("actions");
                 var actions = new java.util.ArrayList<ActionRecord>(actionsArray.size());
                 for (var node : actionsArray) {
                     actions.add(parseActionRecord(node));
                 }
-                
+
                 return new SessionDetailResult.Success(
                     session,
                     List.copyOf(actions),
-                    response.path("actionCount").asInt()
+                    getInt(response, "action_count")
                 );
             } else {
-                return new SessionDetailResult.Failure(response.path("error").asText("Unknown error"));
+                return new SessionDetailResult.Failure(getString(response, "error", "Unknown error"));
             }
         } catch (Exception e) {
             return new SessionDetailResult.Failure("Connection error: " + e.getMessage());
         }
     }
 
-    // ==================== 辅助方法 ====================
-
-    /**
-     * 检查是否已登录
-     */
     public boolean isLoggedIn() {
         return currentUser != null && currentUser.hasToken();
     }
 
-    /**
-     * 获取当前登录用户
-     */
     public ClientUser getCurrentUser() {
         return currentUser;
     }
-
-    /**
-     * 登出
-     */
     public void logout() {
         currentUser = null;
     }
 
-    /**
-     * 获取当前 token
-     */
     public String getToken() {
         return currentUser != null ? currentUser.token() : null;
     }
@@ -379,9 +289,6 @@ public class HttpsClient implements AutoCloseable {
     public void close() {
         logout();
     }
-
-    // ==================== 内部方法 ====================
-
     private JsonNode postRequest(String endpoint, ObjectNode body) throws Exception {
         String jsonBody = mapper.writeValueAsString(body);
         
@@ -396,9 +303,6 @@ public class HttpsClient implements AutoCloseable {
         return mapper.readTree(response.body());
     }
 
-    /**
-     * 创建信任所有证书的 HttpClient（用于自签名证书）
-     */
     private static HttpClient createTrustAllClient() {
         try {
             TrustManager[] trustAllCerts = {
@@ -423,98 +327,45 @@ public class HttpsClient implements AutoCloseable {
 
     private SessionSummary parseSessionSummary(JsonNode node) {
         return new SessionSummary(
-            node.path("sessionId").asText(),
-            node.path("redPlayerId").asText(null),
-            node.path("blackPlayerId").asText(null),
-            node.path("currentSide").asText(null),
-            node.path("status").asText(null),
-            node.path("createdAt").asText(null)
+            getString(node, "session_id"),
+            getString(node, "red_player_id", null),
+            getString(node, "red_player_name", null),
+            getString(node, "black_player_id", null),
+            getString(node, "black_player_name", null),
+            getString(node, "current_side", null),
+            getString(node, "fen_code", null),
+            getString(node, "status", null),
+            getString(node, "created_at", null),
+            getString(node, "ended_at", null)
         );
     }
 
     private ActionRecord parseActionRecord(JsonNode node) {
-        int actionId = node.path("actionId").asInt();
-        int actionNumber = node.path("actionNumber").asInt();
-        String playerId = node.path("playerId").asText(null);
-        String timestamp = node.path("timestamp").asText(null);
-        String actionType = node.path("actionType").asText();
+    int actionId = getInt(node, "action_id");
+    int actionNumber = getInt(node, "action_number");
+    String playerId = getString(node, "player_id", null);
+    String timestamp = getString(node, "timestamp", null);
+    String actionType = getString(node, "action_type", null);
 
         return switch (actionType) {
             case "INIT" -> new ActionRecord.Init(
                 actionId, actionNumber, playerId, timestamp,
-                node.path("fenCode").asText(null)
+                getString(node, "fen_code", null)
             );
             case "MOVE" -> new ActionRecord.Move(
                 actionId, actionNumber, playerId, timestamp,
-                node.path("fromX").asInt(),
-                node.path("fromY").asInt(),
-                node.path("toX").asInt(),
-                node.path("toY").asInt(),
-                node.path("notationChn").asText(null),
-                node.path("notationEng").asText(null)
+                getInt(node, "from_x"),
+                getInt(node, "from_y"),
+                getInt(node, "to_x"),
+                getInt(node, "to_y"),
+                getString(node, "notation_chn", null),
+                getString(node, "notation_eng", null)
             );
             case "DRAW_REPLY" -> new ActionRecord.DrawReply(
                 actionId, actionNumber, playerId, timestamp,
-                node.path("accepted").asBoolean()
+                getBoolean(node, "accepted")
             );
             default -> new ActionRecord.Other(actionId, actionNumber, playerId, actionType, timestamp);
         };
-    }
-
-    // ==================== 测试入口 ====================
-
-    public static void main(String[] args) {
-        try (var client = new HttpsClient()) {
-        
-            // 测试注册
-            System.out.println("=== Testing Register ===");
-            var regResult = client.register("testuser", "Test123!");
-            System.out.println(regResult);
-        
-            // 测试登录
-            System.out.println("\n=== Testing Login ===");
-            var loginResult = client.login("testuser", "Test123!");
-            System.out.println(loginResult);
-        
-            // 使用模式匹配处理结果
-            if (loginResult instanceof LoginResult.Success success) {
-                System.out.println("Token: " + success.token());
-            
-                // 测试查询对局列表
-                System.out.println("\n=== Testing Get Sessions ===");
-                var sessionsResult = client.getSessions();
-                System.out.println(sessionsResult);
-            
-                if (sessionsResult instanceof SessionsResult.Success sessionsSuccess 
-                    && !sessionsSuccess.sessions().isEmpty()) {
-                
-                    var firstSession = sessionsSuccess.sessions().getFirst();
-                
-                    // 测试查询对局详情
-                    System.out.println("\n=== Testing Get Session Detail ===");
-                    var detailResult = client.getSessionDetail(firstSession.sessionId());
-                    System.out.println(detailResult);
-                
-                    if (detailResult instanceof SessionDetailResult.Success detailSuccess) {
-                        System.out.println("Actions:");
-                        for (var action : detailSuccess.actions()) {
-                            // 使用模式匹配处理不同类型的 Action
-                            switch (action) {
-                                case ActionRecord.Init init -> 
-                                    System.out.println("  INIT: fenCode=" + init.fenCode());
-                                case ActionRecord.Move move -> 
-                                    System.out.println("  MOVE: " + move.notationChn());
-                                case ActionRecord.DrawReply reply -> 
-                                    System.out.println("  DRAW_REPLY: accepted=" + reply.accepted());
-                                case ActionRecord.Other other -> 
-                                    System.out.println("  " + other.actionType());
-                            }
-                        }
-                    }
-                }
-            } else if (loginResult instanceof LoginResult.Failure failure) {
-                System.err.println("Login failed: " + failure.error());
-            }
-        }
     }
 }

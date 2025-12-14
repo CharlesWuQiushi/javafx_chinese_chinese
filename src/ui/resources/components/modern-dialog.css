@@ -71,8 +71,6 @@
 .modern-dialog .button-outlined {
     -fx-background-color: transparent;
     -fx-border-color: -color-border-default;
-    -fx-border-radius: 6;
-    -fx-background-radius: 6;
     -fx-padding: 8 20;
     -fx-cursor: hand;
 }
@@ -84,7 +82,6 @@
 .modern-dialog .accent {
     -fx-background-color: -color-accent-emphasis;
     -fx-text-fill: -color-fg-default;
-    -fx-background-radius: 6;
     -fx-padding: 8 20;
     -fx-cursor: hand;
 }

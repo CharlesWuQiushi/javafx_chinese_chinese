@@ -4,7 +4,6 @@
 <?import javafx.scene.control.*?>
 <?import javafx.scene.image.*?>
 <?import javafx.scene.layout.*?>
-<?import ui.components.AspectRatioPane?>
 
 <BorderPane xmlns="http://javafx.com/javafx/25"
             xmlns:fx="http://javafx.com/fxml/1"
@@ -12,59 +11,91 @@
             fx:id="root"
             styleClass="game-pane">
 
-    <!-- 中央：棋盘预览 + 操作条 -->
+    <!-- 中央：棋盘预览 + 操作按钮 -->
     <center>
-        <VBox spacing="8" VBox.vgrow="ALWAYS">
-            <!-- 预览区：硬性 9:10（宽:高）比例；内部提供 boardCanvas 叠加背景图与棋子层 -->
-            <AspectRatioPane fx:id="boardPreviewPane">
-                <StackPane fx:id="boardCanvas">
-                    <ImageView fx:id="boardBackground"/>
-                </StackPane>
-            </AspectRatioPane>
-
-            <ToolBar fx:id="actionBar">
-                <Button fx:id="btnStartOrContinue" text="进入棋局"/>
-                <Separator orientation="VERTICAL"/>
-                <Button fx:id="btnUndo" text="悔棋"/>
-                <Button fx:id="btnDraw" text="求和"/>
-                <Button fx:id="btnResign" text="认输"/>
-            </ToolBar>
-        </VBox>
-    </center>
-
-    <!-- 右侧：走步历史/计时（暂为占位，先保证布局契约） -->
-    <right>
-        <VBox spacing="10" prefWidth="280">
+        <VBox spacing="12" alignment="TOP_CENTER">
             <padding>
                 <Insets top="10" right="10" bottom="10" left="10"/>
             </padding>
 
-            <HBox spacing="10" alignment="CENTER_LEFT">
-                <Label text="模式" styleClass="text-small,text-subtle"/>
-                <Label fx:id="modeLabel" text="预览" styleClass="text-bold"/>
+            <!-- 预览区：固定 600x700 尺寸 -->
+            <StackPane fx:id="boardCanvas" 
+                       prefWidth="600" prefHeight="700"
+                       minWidth="600" minHeight="700"
+                       maxWidth="600" maxHeight="700"
+                       styleClass="board-container">
+                <ImageView fx:id="boardBackground" 
+                           fitWidth="600" fitHeight="700" 
+                           preserveRatio="false"/>
+            </StackPane>
+
+            <!-- 操作按钮区 -->
+            <HBox spacing="10" alignment="CENTER">
+                <Button fx:id="btnUndo" text="悔棋" styleClass="tool-button"/>
+                <Button fx:id="btnDraw" text="求和" styleClass="tool-button"/>
+                <Button fx:id="btnResign" text="认输" styleClass="tool-button"/>
             </HBox>
 
-            <Label fx:id="sessionLabel" text="" styleClass="text-small,text-muted" wrapText="true"/>
+            <Button fx:id="btnStartOrContinue" text="返回大厅" styleClass="accent" maxWidth="Infinity"/>
+        </VBox>
+    </center>
+
+    <!-- 右侧：玩家信息 + 走步历史 -->
+    <right>
+        <VBox spacing="10" prefWidth="280" styleClass="history-container">
+            <padding>
+                <Insets top="16" right="16" bottom="16" left="16"/>
+            </padding>
+
+            <!-- 黑方玩家信息（顶部） -->
+            <VBox spacing="4" styleClass="player-panel, black-player-panel">
+                <padding>
+                    <Insets top="6" right="10" bottom="6" left="10"/>
+                </padding>
+                <Label text="黑方" styleClass="player-side-label, black-side"/>
+                <Label fx:id="blackPlayerLabel" text="--" styleClass="player-name, black-player-name"/>
+                <HBox spacing="8" alignment="CENTER_LEFT">
+                    <Label text="用时" styleClass="text-muted"/>
+                    <Label fx:id="blackClock" text="--:--" styleClass="text-bold"/>
+                </HBox>
+            </VBox>
 
             <Separator/>
 
-            <Label text="局面 (FEN)" styleClass="text-small,text-subtle"/>
-            <Label fx:id="fenStatusLabel" text="" styleClass="text-small,text-muted"/>
-            <TextArea fx:id="fenTextArea" prefRowCount="4" wrapText="true"/>
+            <!-- 走步历史（中间，占据剩余空间） -->
+            <VBox spacing="6" VBox.vgrow="ALWAYS">
+                <Label text="走棋历史" styleClass="history-title"/>
+                <ListView fx:id="historyList" VBox.vgrow="ALWAYS" styleClass="history-list"/>
+            </VBox>
 
             <Separator/>
 
-            <Label text="走步历史" styleClass="text-small,text-subtle"/>
-            <ListView fx:id="historyList" VBox.vgrow="ALWAYS"/>
+            <!-- 红方玩家信息（底部） -->
+            <VBox spacing="4" styleClass="player-panel, red-player-panel">
+                <padding>
+                    <Insets top="6" right="10" bottom="6" left="10"/>
+                </padding>
+                <Label text="红方" styleClass="player-side-label, red-side"/>
+                <Label fx:id="redPlayerLabel" text="--" styleClass="player-name, red-player-name"/>
+                <HBox spacing="8" alignment="CENTER_LEFT">
+                    <Label text="用时" styleClass="text-muted"/>
+                    <Label fx:id="redClock" text="--:--" styleClass="text-bold"/>
+                </HBox>
+            </VBox>
 
-            <Label text="计时器" styleClass="text-small,text-subtle"/>
-            <HBox spacing="8">
-                <Label text="红" styleClass="text-small"/>
-                <Label fx:id="redClock" text="--:--" styleClass="text-bold"/>
-                <Region HBox.hgrow="ALWAYS"/>
-                <Label text="黑" styleClass="text-small"/>
-                <Label fx:id="blackClock" text="--:--" styleClass="text-bold"/>
-            </HBox>
+            <!-- 调试信息（可隐藏） -->
+            <TitledPane text="调试信息" expanded="false" styleClass="debug-pane">
+                <VBox spacing="6">
+                    <HBox spacing="10" alignment="CENTER_LEFT">
+                        <Label text="模式" styleClass="text-muted"/>
+                        <Label fx:id="modeLabel" text="预览" styleClass="text-bold"/>
+                    </HBox>
+                    <Label fx:id="sessionLabel" text="" styleClass="text-muted" wrapText="true"/>
+                    <Label text="局面 (FEN)" styleClass="text-muted"/>
+                    <Label fx:id="fenStatusLabel" text="" styleClass="text-muted"/>
+                    <TextArea fx:id="fenTextArea" prefRowCount="3" wrapText="true"/>
+                </VBox>
+            </TitledPane>
         </VBox>
     </right>
 

@@ -1,6 +1,7 @@
 package core;
 
 import java.util.ArrayList;
+import java.util.List;
 
 public class Board {
     final public static int WIDTH = 9;
@@ -18,10 +19,9 @@ public class Board {
     protected PieceOnBoard[] redOnBoards, blackOnBoards;
     protected FENCode code;
 
-    private boolean locked = false;
-    private Move enforcedMove = null;
-    private PieceOnBoard enforcedCaptured = null;
-
+    private int locked = 0;
+    private List<Move> enforcedMove = new ArrayList<>();
+    private List<PieceOnBoard> enforcedCaptured = new ArrayList<>();
 
     public Board () {
         this.board = new PieceOnBoard[WIDTH][HEIGHT];
@@ -49,7 +49,6 @@ public class Board {
         this.code = board.code;
     }
     public Board (FENCode fen) {
-        // 必须先初始化数组，否则 decodeToBoard 会报 NullPointerException
         this.board = new PieceOnBoard[WIDTH][HEIGHT];
         this.blackOnBoards = new PieceOnBoard[PIECES_PER_SIDE];
         this.redOnBoards = new PieceOnBoard[PIECES_PER_SIDE];
@@ -144,7 +143,7 @@ public class Board {
     }
 
     public MoveOnBoardNotated move (MoveOnBoard mob) {
-        if (locked) {
+        if (locked > 0) {
             throw new IllegalStateException ("Board is locked due to an enforced move. Withdraw the enforced move first.");
         }
         if (mob.boardCode != code) {
@@ -181,26 +180,22 @@ public class Board {
         if (move.piece != pob) {
             throw new IllegalArgumentException ("Move piece does not match the piece on board.");
         }
-        locked = true;
-        enforcedMove = move;
-        enforcedCaptured = move (fx, fy, tx, ty);
+        locked++;
+        enforcedMove.add (move);
+        enforcedCaptured.add (move (fx, fy, tx, ty));
     }
     protected void withdrawEnforcedMove () {
-        if (enforcedMove == null) {
+        if (enforcedMove.isEmpty()) {
             throw new IllegalStateException ("No enforced move to withdraw.");
         }
-        var fx = enforcedMove.from.x;
-        var fy = enforcedMove.from.y;
-        var tx = enforcedMove.to.x;
-        var ty = enforcedMove.to.y;
-        move (tx, ty, fx, fy);
-        if (enforcedCaptured != null) {
-            enforcedCaptured.alive = true;
-            board[tx][ty] = enforcedCaptured;
+        Move m = enforcedMove.removeLast();
+        PieceOnBoard captured = enforcedCaptured.removeLast();
+        move (m.to.x, m.to.y, m.from.x, m.from.y);
+        if (captured != null) {
+            captured.alive = true;
+            board[m.to.x][m.to.y] = captured;
         }
-        locked = false;
-        enforcedMove = null;
-        enforcedCaptured = null;
+        locked--;
     }
 
     public Board clone () {

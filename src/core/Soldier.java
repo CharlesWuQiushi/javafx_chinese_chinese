@@ -11,7 +11,7 @@ public class Soldier extends Piece {
 	@Override
 	protected ArrayList<Location> legalDests(PieceOnBoard pob) {
 		final Board board = pob.board;
-		ArrayList<Location> dests = new ArrayList();
+		ArrayList<Location> dests = new ArrayList<>();
 		int forward = (pob.side == Side.RED) ? -1 : 1;
 		int u = pob.x;
 		int v = pob.y + forward;
@@ -23,9 +23,9 @@ public class Soldier extends Piece {
 		}
 
 		if (!Board.inSideBounds (pob.side, pob.x, pob.y)) {
-			int[][] deltas = { {0, -1}, {0, 1} };
+			int[][] deltas = { {-1, 0}, {1, 0} };
 			for (int[] dt : deltas) {
-				u = pob.x;
+				u = pob.x + dt[0];
 				v = pob.y + dt[1];
 				if (Board.inBounds(u, v)) {
 					PieceOnBoard p = board.at (u, v);

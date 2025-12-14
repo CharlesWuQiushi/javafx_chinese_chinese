@@ -3,10 +3,14 @@ package server;
 import session.*;
 import core.MoveOnBoardNotated;
 
+import static server.JsonHelpers.mapper;
+
 import java.sql.*;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+
+import com.fasterxml.jackson.databind.node.ObjectNode;
 
 public class ActionRepository {
 
@@ -22,7 +26,7 @@ public class ActionRepository {
 
     public static void save(UUID sessionId, Action action, int actionNumber) throws SQLException {
         // if (action instanceof DoInitialization init) {
-        //     saveInit(sessionId, init, actionNumber);
+        // saveInit(sessionId, init, actionNumber);
         // } else
         if (action instanceof DoMove move) {
             saveMove(sessionId, move, actionNumber);
@@ -39,11 +43,11 @@ public class ActionRepository {
 
     private static void saveResign(UUID sessionId, DoResign resign, int actionNumber) throws SQLException {
         String sql = """
-            INSERT INTO actions (session_id, player_id, action_number, action_type)
-            VALUES (?, ?, ?, ?)
-            """;
+                INSERT INTO actions (session_id, player_id, action_number, action_type)
+                VALUES (?, ?, ?, ?)
+                """;
         try (Connection conn = DatabaseManager.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
+                PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setObject(1, sessionId);
             ps.setObject(2, resign.getPlayerID());
             ps.setInt(3, actionNumber);
@@ -52,35 +56,19 @@ public class ActionRepository {
         }
     }
 
-    // private static void saveInit(UUID sessionId, DoInitialization init, int actionNumber) throws SQLException {
-    //     String sql = """
-    //         INSERT INTO actions (session_id, player_id, action_number, action_type, fen_code)
-    //         VALUES (?, ?, ?, ?, ?)
-    //         """;
-    //     try (Connection conn = DatabaseManager.getConnection();
-    //          PreparedStatement ps = conn.prepareStatement(sql)) {
-    //         ps.setObject(1, sessionId);
-    //         ps.setObject(2, init.getPlayerID());
-    //         ps.setInt(3, actionNumber);
-    //         ps.setString(4, ActionType.INIT.name());
-    //         ps.setString(5, init.getInitialLayout() != null ? init.getInitialLayout().toString() : null);
-    //         ps.executeUpdate();
-    //     }
-    // }
-
     private static void saveMove(UUID sessionId, DoMove move, int actionNumber) throws SQLException {
         String sql = """
-            INSERT INTO actions (session_id, player_id, action_number, action_type,
-                from_x, from_y, to_x, to_y, notation_chn, notation_eng)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """;
+                INSERT INTO actions (session_id, player_id, action_number, action_type,
+                    from_x, from_y, to_x, to_y, notation_chn, notation_eng)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """;
         try (Connection conn = DatabaseManager.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
+                PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setObject(1, sessionId);
             ps.setObject(2, move.getPlayerID());
             ps.setInt(3, actionNumber);
             ps.setString(4, ActionType.MOVE.name());
-            
+
             MoveOnBoardNotated m = move.getMove();
             ps.setInt(5, m.from.getX());
             ps.setInt(6, m.from.getY());
@@ -94,11 +82,11 @@ public class ActionRepository {
 
     private static void saveUndo(UUID sessionId, DoUndo undo, int actionNumber) throws SQLException {
         String sql = """
-            INSERT INTO actions (session_id, player_id, action_number, action_type)
-            VALUES (?, ?, ?, ?)
-            """;
+                INSERT INTO actions (session_id, player_id, action_number, action_type)
+                VALUES (?, ?, ?, ?)
+                """;
         try (Connection conn = DatabaseManager.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
+                PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setObject(1, sessionId);
             ps.setObject(2, undo.getPlayerID());
             ps.setInt(3, actionNumber);
@@ -109,11 +97,11 @@ public class ActionRepository {
 
     private static void saveDrawRequest(UUID sessionId, DoDrawRequest drawReq, int actionNumber) throws SQLException {
         String sql = """
-            INSERT INTO actions (session_id, player_id, action_number, action_type)
-            VALUES (?, ?, ?, ?)
-            """;
+                INSERT INTO actions (session_id, player_id, action_number, action_type)
+                VALUES (?, ?, ?, ?)
+                """;
         try (Connection conn = DatabaseManager.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
+                PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setObject(1, sessionId);
             ps.setObject(2, drawReq.getPlayerID());
             ps.setInt(3, actionNumber);
@@ -124,11 +112,11 @@ public class ActionRepository {
 
     private static void saveDrawReply(UUID sessionId, DoDrawReply drawReply, int actionNumber) throws SQLException {
         String sql = """
-            INSERT INTO actions (session_id, player_id, action_number, action_type, accepted)
-            VALUES (?, ?, ?, ?, ?)
-            """;
+                INSERT INTO actions (session_id, player_id, action_number, action_type, accepted)
+                VALUES (?, ?, ?, ?, ?)
+                """;
         try (Connection conn = DatabaseManager.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
+                PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setObject(1, sessionId);
             ps.setObject(2, drawReply.getPlayerID());
             ps.setInt(3, actionNumber);
@@ -140,14 +128,14 @@ public class ActionRepository {
 
     public static List<ActionRecord> findBySession(UUID sessionId) throws SQLException {
         String sql = """
-            SELECT * FROM actions 
-            WHERE session_id = ? 
-            ORDER BY action_number ASC
-            """;
+                SELECT * FROM actions
+                WHERE session_id = ?
+                ORDER BY action_number ASC
+                """;
         List<ActionRecord> actions = new ArrayList<>();
-        
+
         try (Connection conn = DatabaseManager.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
+                PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setObject(1, sessionId);
             ResultSet rs = ps.executeQuery();
             while (rs.next()) {
@@ -159,14 +147,14 @@ public class ActionRepository {
 
     public static List<ActionRecord> findBySessionAndType(UUID sessionId, ActionType type) throws SQLException {
         String sql = """
-            SELECT * FROM actions 
-            WHERE session_id = ? AND action_type = ?
-            ORDER BY action_number ASC
-            """;
+                SELECT * FROM actions
+                WHERE session_id = ? AND action_type = ?
+                ORDER BY action_number ASC
+                """;
         List<ActionRecord> actions = new ArrayList<>();
-        
+
         try (Connection conn = DatabaseManager.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
+                PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setObject(1, sessionId);
             ps.setString(2, type.name());
             ResultSet rs = ps.executeQuery();
@@ -177,26 +165,22 @@ public class ActionRepository {
         return actions;
     }
 
-    /**
-    /**
-     * 原子性保存 action（自动分配 action_number，线程安全）
-     * 使用数据库级别的锁确保 action_number 唯一
-     */
     public static int saveWithAutoNumber(UUID sessionId, Action action) throws SQLException {
         Connection conn = DatabaseManager.getConnection();
         boolean originalAutoCommit = conn.getAutoCommit();
-        
+
         try {
             conn.setAutoCommit(false);
 
-            // 使用 FOR UPDATE 锁定该 session 的所有 action 行
-            // 这确保同一 session 的 action 按序列化顺序插入
+            // 由于 TcpCommandHandler 对同一 ongoing session 的所有操作均在
+            // synchronized(session) 块内执行（见 TcpCommandHandler），因此在单实例服务器中
+            // 不需要在数据库层面使用 FOR UPDATE。这里直接读取当前最大 action_number
+            // 并在应用层计算下一个序号。
             String lockSql = """
-                SELECT COALESCE(MAX(action_number), 0) + 1 
-                FROM actions 
-                WHERE session_id = ?
-                FOR UPDATE
-                """;
+                    SELECT COALESCE(MAX(action_number), 0) + 1
+                    FROM actions
+                    WHERE session_id = ?
+                    """;
 
             int actionNumber;
             try (PreparedStatement ps = conn.prepareStatement(lockSql)) {
@@ -205,12 +189,11 @@ public class ActionRepository {
                 actionNumber = rs.next() ? rs.getInt(1) : 1;
             }
 
-            // 插入 action
             saveInternal(conn, sessionId, action, actionNumber);
-            
+
             conn.commit();
             return actionNumber;
-            
+
         } catch (SQLException e) {
             conn.rollback();
             throw e;
@@ -219,12 +202,10 @@ public class ActionRepository {
         }
     }
 
-    /**
-     * 内部保存方法（使用指定连接，不管理事务）
-     */
-    private static void saveInternal(Connection conn, UUID sessionId, Action action, int actionNumber) throws SQLException {
+    private static void saveInternal(Connection conn, UUID sessionId, Action action, int actionNumber)
+            throws SQLException {
         // if (action instanceof DoInitialization init) {
-        //     saveInitInternal(conn, sessionId, init, actionNumber);
+        // saveInitInternal(conn, sessionId, init, actionNumber);
         // } else
         if (action instanceof DoMove move) {
             saveMoveInternal(conn, sessionId, move, actionNumber);
@@ -239,27 +220,13 @@ public class ActionRepository {
         }
     }
 
-    // private static void saveInitInternal(Connection conn, UUID sessionId, DoInitialization init, int actionNumber) throws SQLException {
-    //     String sql = """
-    //         INSERT INTO actions (session_id, player_id, action_number, action_type, fen_code)
-    //         VALUES (?, ?, ?, ?, ?)
-    //         """;
-    //     try (PreparedStatement ps = conn.prepareStatement(sql)) {
-    //         ps.setObject(1, sessionId);
-    //         ps.setObject(2, init.getPlayerID());
-    //         ps.setInt(3, actionNumber);
-    //         ps.setString(4, ActionType.INIT.name());
-    //         ps.setString(5, init.getInitialLayout().toString());
-    //         ps.executeUpdate();
-    //     }
-    // }
-
-    private static void saveMoveInternal(Connection conn, UUID sessionId, DoMove move, int actionNumber) throws SQLException {
+    private static void saveMoveInternal(Connection conn, UUID sessionId, DoMove move, int actionNumber)
+            throws SQLException {
         String sql = """
-            INSERT INTO actions (session_id, player_id, action_number, action_type, 
-                                 from_x, from_y, to_x, to_y, notation_chn, notation_eng)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """;
+                INSERT INTO actions (session_id, player_id, action_number, action_type,
+                                     from_x, from_y, to_x, to_y, notation_chn, notation_eng)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """;
         MoveOnBoardNotated m = move.getMove();
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setObject(1, sessionId);
@@ -276,11 +243,12 @@ public class ActionRepository {
         }
     }
 
-    private static void saveUndoInternal(Connection conn, UUID sessionId, DoUndo undo, int actionNumber) throws SQLException {
+    private static void saveUndoInternal(Connection conn, UUID sessionId, DoUndo undo, int actionNumber)
+            throws SQLException {
         String sql = """
-            INSERT INTO actions (session_id, player_id, action_number, action_type)
-            VALUES (?, ?, ?, ?)
-            """;
+                INSERT INTO actions (session_id, player_id, action_number, action_type)
+                VALUES (?, ?, ?, ?)
+                """;
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setObject(1, sessionId);
             ps.setObject(2, undo.getPlayerID());
@@ -290,11 +258,12 @@ public class ActionRepository {
         }
     }
 
-    private static void saveDrawRequestInternal(Connection conn, UUID sessionId, DoDrawRequest drawReq, int actionNumber) throws SQLException {
+    private static void saveDrawRequestInternal(Connection conn, UUID sessionId, DoDrawRequest drawReq,
+            int actionNumber) throws SQLException {
         String sql = """
-            INSERT INTO actions (session_id, player_id, action_number, action_type)
-            VALUES (?, ?, ?, ?)
-            """;
+                INSERT INTO actions (session_id, player_id, action_number, action_type)
+                VALUES (?, ?, ?, ?)
+                """;
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setObject(1, sessionId);
             ps.setObject(2, drawReq.getPlayerID());
@@ -304,11 +273,12 @@ public class ActionRepository {
         }
     }
 
-    private static void saveDrawReplyInternal(Connection conn, UUID sessionId, DoDrawReply drawReply, int actionNumber) throws SQLException {
+    private static void saveDrawReplyInternal(Connection conn, UUID sessionId, DoDrawReply drawReply, int actionNumber)
+            throws SQLException {
         String sql = """
-            INSERT INTO actions (session_id, player_id, action_number, action_type, accepted)
-            VALUES (?, ?, ?, ?, ?)
-            """;
+                INSERT INTO actions (session_id, player_id, action_number, action_type, accepted)
+                VALUES (?, ?, ?, ?, ?)
+                """;
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setObject(1, sessionId);
             ps.setObject(2, drawReply.getPlayerID());
@@ -319,11 +289,12 @@ public class ActionRepository {
         }
     }
 
-    private static void saveResignInternal(Connection conn, UUID sessionId, DoResign resign, int actionNumber) throws SQLException {
+    private static void saveResignInternal(Connection conn, UUID sessionId, DoResign resign, int actionNumber)
+            throws SQLException {
         String sql = """
-            INSERT INTO actions (session_id, player_id, action_number, action_type)
-            VALUES (?, ?, ?, ?)
-            """;
+                INSERT INTO actions (session_id, player_id, action_number, action_type)
+                VALUES (?, ?, ?, ?)
+                """;
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setObject(1, sessionId);
             ps.setObject(2, resign.getPlayerID());
@@ -367,6 +338,33 @@ public class ActionRepository {
         @Override
         public String toString() {
             return String.format("[%d] %s by %s", actionNumber, actionType, playerId);
+        }
+
+        public ObjectNode toJsonNode() {
+            ObjectNode node = mapper.createObjectNode()
+                    .put("action_id", actionId)
+                    .put("session_id", sessionId.toString())
+                    .put("player_id", playerId.toString())
+                    .put("action_number", actionNumber)
+                    .put("action_type", actionType.name());
+            if (fromX != null)
+                node.put("from_x", fromX);
+            if (fromY != null)
+                node.put("from_y", fromY);
+            if (toX != null)
+                node.put("to_x", toX);
+            if (toY != null)
+                node.put("to_y", toY);
+            if (notationChn != null)
+                node.put("notation_chn", notationChn);
+            if (notationEng != null)
+                node.put("notation_eng", notationEng);
+            if (fenCode != null)
+                node.put("fen_code", fenCode);
+            if (accepted != null)
+                node.put("accepted", accepted);
+            node.put("timestamp", timestamp.toString());
+            return node;
         }
     }
 }

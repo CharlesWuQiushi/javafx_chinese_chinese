@@ -183,8 +183,11 @@ public class PendingSession {
             removeInvitationsFromList(pending);
 
             Session session = new Session(
+                pending.sessionId,
                 pending.getRedPlayerId(),
                 pending.getBlackPlayerId(),
+                pending.getRedPlayerUsername(),
+                pending.getBlackPlayerUsername(),
                 pending.initialLayout,
                 pending.isTimed,
                 pending.durationPerSide,

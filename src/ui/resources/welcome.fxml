@@ -26,12 +26,6 @@
         <Label text="与好友对弈，尽享棋艺之乐" styleClass="text-muted"/>
         
         <Region prefHeight="40"/>
-        
-        <!-- 测试按钮（临时） -->
-        <HBox spacing="15" alignment="CENTER">
-            <Button fx:id="btnTestLobby" text="测试大厅" onAction="#onTestLobby"/>
-            <Button fx:id="btnTestBoard" text="测试棋盘" onAction="#onTestBoard"/>
-        </HBox>
     </VBox>
 
     <!-- ==================== 右侧表单区 ==================== -->
@@ -56,13 +50,13 @@
                 <VBox spacing="8">
                     <Label text="用户名" styleClass="title-4"/>
                     <TextField fx:id="loginUsernameField" promptText="请输入用户名"/>
-                    <Label fx:id="loginUsernameError" styleClass="text-subtle,error" visible="false" managed="false"/>
+                    <Label fx:id="loginUsernameError" styleClass="text,error" visible="false" managed="false"/>
                 </VBox>
 
                 <VBox spacing="8">
                     <Label text="密码" styleClass="title-4"/>
                     <PasswordField fx:id="loginPasswordField" promptText="请输入密码"/>
-                    <Label fx:id="loginPasswordError" styleClass="text-subtle,error" visible="false" managed="false"/>
+                    <Label fx:id="loginPasswordError" styleClass="text,error" visible="false" managed="false"/>
                 </VBox>
 
                 <Region prefHeight="10"/>
@@ -77,19 +71,19 @@
                 <VBox spacing="6">
                     <Label text="用户名" styleClass="title-4"/>
                     <TextField fx:id="regUsernameField" promptText="3-20位字母/数字/下划线"/>
-                    <Label fx:id="regUsernameError" styleClass="text-subtle,error" visible="false" managed="false"/>
+                    <Label fx:id="regUsernameError" styleClass="text,error" visible="false" managed="false"/>
                 </VBox>
 
                 <VBox spacing="6">
                     <Label text="密码" styleClass="title-4"/>
                     <PasswordField fx:id="regPasswordField" promptText="至少6位，含大小写字母和数字"/>
-                    <Label fx:id="regPasswordError" styleClass="text-subtle,error" visible="false" managed="false"/>
+                    <Label fx:id="regPasswordError" styleClass="text,error" visible="false" managed="false"/>
                 </VBox>
 
                 <VBox spacing="6">
                     <Label text="确认密码" styleClass="title-4"/>
                     <PasswordField fx:id="regConfirmField" promptText="请再次输入密码"/>
-                    <Label fx:id="regConfirmError" styleClass="text-subtle,error" visible="false" managed="false"/>
+                    <Label fx:id="regConfirmError" styleClass="text,error" visible="false" managed="false"/>
                 </VBox>
 
                 <Region prefHeight="8"/>

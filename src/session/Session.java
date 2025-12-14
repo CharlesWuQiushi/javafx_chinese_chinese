@@ -13,6 +13,7 @@ import static server.JsonHelpers.*;
 public class Session {
 	protected UUID sessionID;
 	protected UUID redPlayerID, blackPlayerID;
+	protected String redPlayerName, blackPlayerName;
 
 	protected ArrayList<FENCode> boardHistory;
 	protected ArrayList<MoveOnBoardNotated> movesHistory;
@@ -24,12 +25,14 @@ public class Session {
 
 	protected UUID drawRequestById;
 
-	public Session(UUID redPlayerID, UUID blackPlayerID, FENCode initial_layout,
-			boolean isTimed, int durationPerSide, int durationPerMove) {
+	public Session(UUID sessionID, UUID redPlayerID, UUID blackPlayerID,
+			String redPlayerName, String blackPlayerName,
+			FENCode initial_layout, boolean isTimed, int durationPerSide, int durationPerMove) {
 
 		this.board = new Board(initial_layout);
-
-		this.sessionID = UUID.randomUUID();
+		this.sessionID = sessionID;
+		this.redPlayerName = redPlayerName;
+		this.blackPlayerName = blackPlayerName;
 		this.redPlayerID = redPlayerID;
 		this.blackPlayerID = blackPlayerID;
 
@@ -63,6 +66,14 @@ public class Session {
 
 	public UUID getBlackPlayerID() {
 		return blackPlayerID;
+	}
+
+	public String getRedPlayerName() {
+		return redPlayerName;
+	}
+
+	public String getBlackPlayerName() {
+		return blackPlayerName;
 	}
 
 	public void setRedPlayerID(UUID redPlayer) {
@@ -133,25 +144,50 @@ public class Session {
 		return playerID.equals(redPlayerID) || playerID.equals(blackPlayerID);
 	}
 
-	public boolean undo(UUID playerID) {
+	/**
+	 * 悔棋操作，返回悔棋的步数（1或2），返回0表示失败
+	 * @param playerID 请求悔棋的玩家ID
+	 * @return 悔棋的步数，0表示失败
+	 */
+	public int undo(UUID playerID) {
 		synchronized (this) {
 			Side sideToMove = getCurrentSide();
 			if (!isPlayerInSession(playerID))
-				return false;
+				return 0;
 			int delta = 2;
 			if ((sideToMove == Side.RED && !playerID.equals(redPlayerID)) ||
 					(sideToMove == Side.BLACK && !playerID.equals(blackPlayerID)))
 				delta = 1;
 			if (boardHistory.size() <= delta)
-				return false;
-			FENCode fen = boardHistory.get(boardHistory.size() - delta);
+				return 0;
+			// boardHistory: [初始, 第1步后, 第2步后, ...]
+			// 要回退 delta 步，需要获取 size - 1 - delta 索引的 FEN
+			FENCode fen = boardHistory.get(boardHistory.size() - 1 - delta);
 			fen.decodeToBoard(board);
+			int steps = delta;
 			while (delta > 0) {
 				boardHistory.removeLast();
 				movesHistory.removeLast();
 				delta--;
 			}
-			return true;
+			return steps;
+		}
+	}
+	
+	/**
+	 * 从外部同步悔棋（客户端收到服务器广播时使用）
+	 * @param steps 悔棋的步数
+	 * @param fenCode 悔棋后的棋盘FEN码
+	 */
+	public void undoExternal(int steps, FENCode fenCode) {
+		synchronized (this) {
+			// 更新棋盘状态
+			fenCode.decodeToBoard(board);
+			// 移除历史记录
+			for (int i = 0; i < steps && !movesHistory.isEmpty(); i++) {
+				boardHistory.removeLast();
+				movesHistory.removeLast();
+			}
 		}
 	}
 
@@ -182,6 +218,8 @@ public class Session {
 			node.put("current_player_id", getCurrentPlayerID().toString());
 			node.put("fen_code", board.getFENCode().toString());
 			node.put("move_count", movesHistory.size());
+			node.put("red_player_name", redPlayerName);
+			node.put("black_player_name", blackPlayerName);
 			if (!detailed) {
 				return node;
 			}

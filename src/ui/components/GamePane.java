@@ -7,7 +7,7 @@ import javafx.beans.property.*;
 import javafx.scene.effect.DropShadow;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
-import javafx.scene.layout.AnchorPane;
+import javafx.scene.layout.Pane;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Circle;
 import javafx.util.Duration;
@@ -16,10 +16,15 @@ import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 
+import ui.Main;
 import ui.ResourcesManager;
 
-public class GamePane extends AnchorPane {
+public class GamePane extends Pane {
 
+    // 比例常量：9:10 宽高比
+    private static final double ASPECT_RATIO = 9.0 / 10.0;
+    
+    // 默认尺寸（用于计算相对位置）
     public static final int BOARD_WIDTH = 600;
     public static final int BOARD_HEIGHT = 700;
     public static final int CELL_WIDTH = BOARD_WIDTH / 9;
@@ -50,24 +55,108 @@ public class GamePane extends AnchorPane {
     }
 
     private void initialize() {
+        // 不再固定尺寸，允许父容器决定大小
         setPrefSize(BOARD_WIDTH, BOARD_HEIGHT);
-        setMinSize(BOARD_WIDTH, BOARD_HEIGHT);
-        setMaxSize(BOARD_WIDTH, BOARD_HEIGHT);
+        setMinSize(100, 100);  // 最小尺寸防止过小
         setupBoardBackground();
         getStyleClass().add("game-pane");
+        
+        // 监听尺寸变化，重新布局
+        widthProperty().addListener((o, oldV, newV) -> layoutBoard());
+        heightProperty().addListener((o, oldV, newV) -> layoutBoard());
     }
 
     private void setupBoardBackground() {
         try {
-            Image boardImage = new Image("/img/board_new.png");
+            Image boardImage = ResourcesManager.CHESSBOARD_BG;
             boardBackground.setImage(boardImage);
-            boardBackground.setFitWidth(BOARD_WIDTH);
-            boardBackground.setFitHeight(BOARD_HEIGHT);
-            boardBackground.setPreserveRatio(false);
+            boardBackground.setPreserveRatio(true);
             getChildren().add(boardBackground);
         } catch (Exception e) {
             System.err.println("无法加载棋盘背景图片: " + e.getMessage());
         }
+    }
+    
+    /** 重新布局棋盘 */
+    private void layoutBoard() {
+        double w = getWidth();
+        double h = getHeight();
+        if (w <= 0 || h <= 0) return;
+        
+        // 计算保持 9:10 宽高比的最大尺寸
+        double targetW = w;
+        double targetH = targetW / ASPECT_RATIO;
+        if (targetH > h) {
+            targetH = h;
+            targetW = targetH * ASPECT_RATIO;
+        }
+        
+        // 居中偏移
+        double offsetX = (w - targetW) / 2.0;
+        double offsetY = (h - targetH) / 2.0;
+        
+        // 更新背景图
+        boardBackground.setFitWidth(targetW);
+        boardBackground.setFitHeight(targetH);
+        boardBackground.setLayoutX(offsetX);
+        boardBackground.setLayoutY(offsetY);
+        
+        // 重新布局棋子
+        refreshDisplay();
+    }
+    
+    /** 获取当前实际棋盘宽度 */
+    private double getActualBoardWidth() {
+        double w = getWidth();
+        double h = getHeight();
+        if (w <= 0 || h <= 0) return BOARD_WIDTH;
+        
+        double targetW = w;
+        double targetH = targetW / ASPECT_RATIO;
+        if (targetH > h) {
+            targetH = h;
+            targetW = targetH * ASPECT_RATIO;
+        }
+        return targetW;
+    }
+    
+    /** 获取当前实际棋盘高度 */
+    private double getActualBoardHeight() {
+        double w = getWidth();
+        double h = getHeight();
+        if (w <= 0 || h <= 0) return BOARD_HEIGHT;
+        
+        double targetW = w;
+        double targetH = targetW / ASPECT_RATIO;
+        if (targetH > h) {
+            targetH = h;
+            targetW = targetH * ASPECT_RATIO;
+        }
+        return targetH;
+    }
+    
+    /** 获取棋盘左上角X偏移 */
+    private double getBoardOffsetX() {
+        double w = getWidth();
+        double actualW = getActualBoardWidth();
+        return (w - actualW) / 2.0;
+    }
+    
+    /** 获取棋盘左上角Y偏移 */
+    private double getBoardOffsetY() {
+        double h = getHeight();
+        double actualH = getActualBoardHeight();
+        return (h - actualH) / 2.0;
+    }
+    
+    /** 获取当前格子宽度 */
+    private double getCellWidth() {
+        return getActualBoardWidth() / 9.0;
+    }
+    
+    /** 获取当前格子高度 */
+    private double getCellHeight() {
+        return getActualBoardHeight() / 10.0;
     }
 
     public void setBoard(Board board) {
@@ -246,8 +335,8 @@ public class GamePane extends AnchorPane {
         Image image = ResourcesManager.getImage(pob);
 
         ImageView view = new ImageView(image);
-        view.setFitWidth(CELL_WIDTH * 0.8);
-        view.setFitHeight(CELL_HEIGHT * 0.8);
+        view.setFitWidth(getCellWidth() * 0.8);
+        view.setFitHeight(getCellHeight() * 0.8);
         view.getStyleClass().add("chess-piece");
 
         // 设置交互事件
@@ -261,10 +350,19 @@ public class GamePane extends AnchorPane {
     }
 
     private void placePieceView(ImageView view, Location loc) {
-        double offsetX = (CELL_WIDTH - view.getFitWidth()) / 2;
-        double offsetY = (CELL_HEIGHT - view.getFitHeight()) / 2;
-        view.setLayoutX(loc.getX() * CELL_WIDTH + offsetX);
-        view.setLayoutY(loc.getY() * CELL_HEIGHT + offsetY);
+        double cellW = getCellWidth();
+        double cellH = getCellHeight();
+        double boardOffsetX = getBoardOffsetX();
+        double boardOffsetY = getBoardOffsetY();
+        
+        // 更新棋子尺寸
+        view.setFitWidth(cellW * 0.8);
+        view.setFitHeight(cellH * 0.8);
+        
+        double offsetX = (cellW - view.getFitWidth()) / 2;
+        double offsetY = (cellH - view.getFitHeight()) / 2;
+        view.setLayoutX(boardOffsetX + loc.getX() * cellW + offsetX);
+        view.setLayoutY(boardOffsetY + loc.getY() * cellH + offsetY);
     }
 
     private void checkAndHighlightCheck() {
@@ -275,7 +373,8 @@ public class GamePane extends AnchorPane {
         }
     }
 
-    private boolean isKingInCheck(Side side) {
+    /** 检查指定方的将是否被将军 */
+    public boolean isKingInCheck(Side side) {
         if (board == null)
             return false;
 
@@ -295,6 +394,34 @@ public class GamePane extends AnchorPane {
             }
         }
         return false;
+    }
+    
+    /** 检查指定方是否被将死（无合法走步且被将军） */
+    public boolean isCheckmate(Side side) {
+        if (board == null) return false;
+        if (!isKingInCheck(side)) return false;
+        
+        // 检查是否有任何合法走步
+        for (PieceOnBoard piece : board.getOnBoardPieces(side)) {
+            if (!piece.legalMoves().isEmpty()) {
+                return false;
+            }
+        }
+        return true;
+    }
+    
+    /** 检查指定方是否被困毙（无合法走步但未被将军） */
+    public boolean isStalemate(Side side) {
+        if (board == null) return false;
+        if (isKingInCheck(side)) return false;
+        
+        // 检查是否有任何合法走步
+        for (PieceOnBoard piece : board.getOnBoardPieces(side)) {
+            if (!piece.legalMoves().isEmpty()) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private void handlePieceClick(PieceOnBoard pob, ImageView view) {
@@ -325,24 +452,49 @@ public class GamePane extends AnchorPane {
         }
     }
 
+    // 存储禁手走步位置，用于点击时警告
+    private final Set<Location> illegalMoveLocations = new HashSet<>();
+
     private void showLegalMoves(PieceOnBoard pob) {
-        ArrayList<MoveOnBoard> legalMoves = pob.legalMoves();
+        illegalMoveLocations.clear();
+    
+        var allMoves = pob.legalMoves();
+        double cellW = getCellWidth();
+        double cellH = getCellHeight();
+        double boardOffsetX = getBoardOffsetX();
+        double boardOffsetY = getBoardOffsetY();
 
-        for (MoveOnBoard move : legalMoves) {
+        for (MoveOnBoard move : allMoves) {
             Location to = move.to;
-            Circle indicator = new Circle(12);
-            indicator.getStyleClass().add("legal-move-indicator");
+            boolean isSuicide = move.verdict == Verdict.SUICIDE;
+            boolean isCapture = move.captured != null;
 
-            // 不同颜色区分吃子和移动
-            boolean isCapture = board.at(to) != null;
-            indicator.setFill(isCapture
-                    ? Color.rgb(220, 53, 69, 0.7) // 红色 - 吃子
-                    : Color.rgb(76, 175, 80, 0.6)); // 绿色 - 移动
-
-            double centerX = to.getX() * CELL_WIDTH + CELL_WIDTH / 2.0;
-            double centerY = to.getY() * CELL_HEIGHT + CELL_HEIGHT / 2.0;
+            Circle indicator = new Circle(cellW * 0.18);
+            double centerX = boardOffsetX + to.getX() * cellW + cellW / 2.0;
+            double centerY = boardOffsetY + to.getY() * cellH + cellH / 2.0;
             indicator.setLayoutX(centerX);
             indicator.setLayoutY(centerY);
+
+            if (isSuicide) {
+                // 禁手走步 - 红色警告
+                indicator.getStyleClass().addAll("legal-move-indicator", "illegal-move-indicator");
+                indicator.setFill(Color.rgb(220, 53, 69, 0.5));
+                indicator.setStroke(Color.rgb(220, 53, 69, 0.9));
+                indicator.setStrokeWidth(2);
+                illegalMoveLocations.add(to);
+            } else {
+                // 合法走步
+                indicator.getStyleClass().add("legal-move-indicator");
+                if (isCapture) {
+                    indicator.getStyleClass().add("capture-move");
+                    indicator.setFill(Color.rgb(255, 152, 0, 0.7)); // 橙色 - 吃子
+                } else {
+                    indicator.getStyleClass().add("safe-move");
+                    indicator.setFill(Color.rgb(76, 175, 80, 0.7)); // 绿色 - 移动
+                }
+                indicator.setStroke(Color.WHITE);
+                indicator.setStrokeWidth(1.5);
+            }
 
             getChildren().add(indicator);
         }
@@ -353,8 +505,13 @@ public class GamePane extends AnchorPane {
             if (selectedPiece == null || !interactive.get())
                 return;
 
-            int targetX = (int) (e.getX() / CELL_WIDTH);
-            int targetY = (int) (e.getY() / CELL_HEIGHT);
+            double cellW = getCellWidth();
+            double cellH = getCellHeight();
+            double boardOffsetX = getBoardOffsetX();
+            double boardOffsetY = getBoardOffsetY();
+            
+            int targetX = (int) ((e.getX() - boardOffsetX) / cellW);
+            int targetY = (int) ((e.getY() - boardOffsetY) / cellH);
 
             if (!Board.inBounds(targetX, targetY)) {
                 clearSelection();
@@ -369,6 +526,14 @@ public class GamePane extends AnchorPane {
     private void tryMoveToLocation(Location targetLoc) {
         if (selectedPiece == null)
             return;
+        
+        // 检查是否是禁手位置
+        if (illegalMoveLocations.contains(targetLoc)) {
+            // 弹出警告对话框
+            showIllegalMoveWarning(targetLoc);
+            return;
+        }
+        
         ArrayList<MoveOnBoard> legalMoves = selectedPiece.legalMoves();
         MoveOnBoard validMove = null;
         for (MoveOnBoard move : legalMoves) {
@@ -398,8 +563,17 @@ public class GamePane extends AnchorPane {
         }
     }
 
+    private void showIllegalMoveWarning(Location targetLoc) {
+        ModernDialog.showWarning(
+                Main.getPrimaryStage(),
+                "禁手棋",
+                "您选择的走步属于送将。请选择其他走步。"
+        );
+    }
+
     public void clearSelection() {
         selectedPiece = null;
+        illegalMoveLocations.clear();
         pieceViews.values().forEach(view -> view.getStyleClass().remove("selected"));
         getChildren().removeIf(node -> node.getStyleClass().contains("legal-move-indicator"));
         setOnMouseClicked(null);
@@ -414,8 +588,10 @@ public class GamePane extends AnchorPane {
 
         isAnimating = true;
 
-        double targetX = move.to.getX() * CELL_WIDTH + (CELL_WIDTH - pieceView.getFitWidth()) / 2;
-        double targetY = move.to.getY() * CELL_HEIGHT + (CELL_HEIGHT - pieceView.getFitHeight()) / 2;
+        double cellW = getCellWidth();
+        double cellH = getCellHeight();
+        double targetX = move.to.getX() * cellW + (cellW - pieceView.getFitWidth()) / 2 + getBoardOffsetX();
+        double targetY = move.to.getY() * cellH + (cellH - pieceView.getFitHeight()) / 2 + getBoardOffsetY();
 
         TranslateTransition transition = new TranslateTransition(Duration.millis(200), pieceView);
         transition.setToX(targetX - pieceView.getLayoutX());
