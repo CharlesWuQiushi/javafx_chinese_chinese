@@ -6,7 +6,7 @@ package client;
  */
 public class ServerConfig {
     // 开发环境切换：true=本地测试, false=连接真实服务器
-    public static final boolean USE_LOCAL = true;  // 开发时设为 true，上线改为 false
+    public static final boolean USE_LOCAL = false;  // 开发时设为 true，上线改为 false
     
     // 本地服务器
     private static final String LOCAL_HOST = "localhost";
