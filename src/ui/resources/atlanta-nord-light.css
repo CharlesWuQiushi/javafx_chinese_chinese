@@ -4963,3 +4963,35 @@ Text {
   -fx-opacity: 0.85;
   -fx-effect: dropshadow(three-pass-box, -color-shadow-default, 6px, 0.3, 0, 2);
 }
+
+/* ==================== 背景图片透明度支持 ==================== */
+
+/* 场景内容层：半透明背景 */
+.scene-content {
+  -fx-background-color: rgba(250, 250, 252, 0.5);
+}
+
+/* 直接覆盖在背景上的主容器 - 50% 不透明度 */
+.lobby-root,
+.game-container,
+.welcome-root {
+  -fx-background-color: rgba(250, 250, 252, 0.5);
+}
+
+/* 子组件透明背景，让背景图片透出 */
+.lobby-left,
+.lobby-right {
+  -fx-background-color: transparent;
+}
+
+/* 面板和卡片保持略微透明 */
+.player-panel,
+.history-container,
+.session-card {
+  -fx-background-color: rgba(250, 250, 252, 0.85);
+}
+
+/* 工具栏透明 */
+.tool-buttons {
+  -fx-background-color: transparent;
+}

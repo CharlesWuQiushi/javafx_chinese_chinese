@@ -11,7 +11,7 @@ import ui.components.ModernDialog;
  * 职责：
  * 1. 实现 TcpClient.EventHandler 接收服务器推送事件
  * 2. 通过 LobbyStateManager 维护本地状态
- * 3. 桥接 TcpClient 与 UI 控制器（ChessboardController, GameLobbyController）
+ * 3. 桥接 TcpClient 与 UI 控制器（ChessboardController2, GameLobbyController2）
  * <p>
  * 使用 Java 25 现代特性：pattern matching switch
  */
@@ -21,8 +21,8 @@ public class ClientEventListener implements TcpClient.EventHandler {
 
     // 依赖
     private TcpClient tcpClient;
-    private ChessboardController chessboardController;
-    private GameLobbyController gameLobbyController;
+    private ChessboardController2 chessboardController2;
+    private GameLobbyController2 gameLobbyController2;
 
     // 状态管理器
     private final LobbyStateManager stateManager = LobbyStateManager.getInstance();
@@ -43,12 +43,23 @@ public class ClientEventListener implements TcpClient.EventHandler {
         this.tcpClient = client;
     }
 
-    public void setChessboardController(ChessboardController ctrl) {
-        this.chessboardController = ctrl;
+    public void setChessboardController2(ChessboardController2 ctrl) {
+        this.chessboardController2 = ctrl;
     }
 
+    public void setGameLobbyController2(GameLobbyController2 ctrl) {
+        this.gameLobbyController2 = ctrl;
+    }
+
+    // 保留旧方法签名以兼容旧代码（会被忽略）
+    @Deprecated
+    public void setChessboardController(ChessboardController ctrl) {
+        // 旧控制器，不再使用
+    }
+
+    @Deprecated
     public void setGameLobbyController(GameLobbyController ctrl) {
-        this.gameLobbyController = ctrl;
+        // 旧控制器，不再使用
     }
 
     public TcpClient getTcpClient() {
@@ -106,26 +117,26 @@ public class ClientEventListener implements TcpClient.EventHandler {
             // === Phase 2: 游戏进行事件 ===
             case GameStart e -> onGameStart(e.session(), e.message());
             case Move e -> {
-                if (chessboardController != null)
-                    chessboardController.handleRemoteMove(e);
+                if (chessboardController2 != null)
+                    chessboardController2.handleRemoteMove(e);
             }
             case Undo e -> {
-                if (chessboardController != null)
-                    chessboardController.handleRemoteUndo(e);
+                if (chessboardController2 != null)
+                    chessboardController2.handleRemoteUndo(e);
             }
             case DrawRequest e -> onDrawRequest(e.sessionId());
             case DrawReply e -> {
                 if (e.accepted()) {
-                    // 和棋接受，ChessboardController 会显示结束弹窗
-                    if (chessboardController != null)
-                        chessboardController.handleDrawAccepted();
+                    // 和棋接受，ChessboardController2 会显示结束弹窗
+                    if (chessboardController2 != null)
+                        chessboardController2.handleDrawAccepted();
                 } else {
                     showInfo("和棋回复", "对方拒绝和棋");
                 }
             }
             case Resign e -> {
-                if (chessboardController != null)
-                    chessboardController.handleResignReceived(e.playerId(), e.winnerId());
+                if (chessboardController2 != null)
+                    chessboardController2.handleResignReceived(e.playerId(), e.winnerId());
                 else
                     showInfo("认输", e.message());
             }
@@ -159,9 +170,9 @@ public class ClientEventListener implements TcpClient.EventHandler {
         showInfo("对局已创建", "您执" + (session.creatorSide().equals("RED") ? "红" : "黑") + "方。\n计时: " +
                 (session.isTimed() ? (session.durationPerSide() / 60 + " 分钟/方，每步计时 " + session.durationPerMove() + " 秒") : "不计时"));
 
-        // 通知 GameLobbyController（用于发送待处理邀请）
-        if (gameLobbyController != null) {
-            gameLobbyController.onPendingSessionCreated(session);
+        // 通知 GameLobbyController2（用于发送待处理邀请）
+        if (gameLobbyController2 != null) {
+            gameLobbyController2.onPendingSessionCreated(session);
         }
     }
 
@@ -204,16 +215,16 @@ public class ClientEventListener implements TcpClient.EventHandler {
 
     private void onGameEnd(GameEnd e) {
         stateManager.onGameEnd(e.sessionId());
-        // 让 ChessboardController 处理弹窗，不在这里重复显示
-        if (chessboardController != null) {
-            chessboardController.onGameEnded();
+        // 让 ChessboardController2 处理弹窗，不在这里重复显示
+        if (chessboardController2 != null) {
+            chessboardController2.onGameEnded();
         }
     }
 
     private void onGameState(GameSessionInfo session) {
         stateManager.onGameStateSync(session);
-        if (chessboardController != null) {
-            chessboardController.syncGameState(session);
+        if (chessboardController2 != null) {
+            chessboardController2.syncGameState(session);
         }
     }
 

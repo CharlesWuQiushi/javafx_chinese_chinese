@@ -33,11 +33,11 @@
 
     <!-- 右侧：玩家信息 + 历史记录 -->
     <VBox fx:id="rightPanel" spacing="15" styleClass="right-panel"
-        prefWidth="340" minWidth="340" maxWidth="320">
+        prefWidth="300" minWidth="300" maxWidth="300">
 
         <!-- 右上：黑方玩家信息 -->
         <VBox fx:id="blackPlayerPanel" styleClass="player-panel, black-player-panel" spacing="8"
-            prefWidth="340" minWidth="340" maxWidth="320">
+            prefWidth="300" minWidth="300" maxWidth="300">
             <padding>
                 <Insets top="15" right="15" bottom="15" left="15" />
             </padding>
@@ -49,7 +49,7 @@
 
         <!-- 右中：走步历史 -->
         <VBox fx:id="historyContainer" spacing="10" VBox.vgrow="ALWAYS"
-            styleClass="history-container" prefWidth="340" minWidth="340" maxWidth="320">
+            styleClass="history-container" prefWidth="300" minWidth="300" maxWidth="300">
             <Label fx:id="historyTitle" text="走棋历史" styleClass="history-title" />
 
             <!-- 表头 -->
@@ -68,7 +68,7 @@
 
         <!-- 右下：红方玩家信息 -->
         <VBox fx:id="redPlayerPanel" styleClass="player-panel, red-player-panel" spacing="8"
-            prefWidth="340" minWidth="340" maxWidth="320">
+            prefWidth="300" minWidth="300" maxWidth="300">
             <padding>
                 <Insets top="15" right="15" bottom="15" left="15" />
             </padding>

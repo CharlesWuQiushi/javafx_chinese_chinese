@@ -9,7 +9,8 @@
 <HBox xmlns="http://javafx.com/javafx/25"
       xmlns:fx="http://javafx.com/fxml/1"
       fx:controller="ui.WelcomeController"
-    spacing="0">
+      styleClass="welcome-root"
+      spacing="0">
 
     <!-- ==================== 左侧欢迎区 ==================== -->
     <VBox fx:id="leftPanel" HBox.hgrow="ALWAYS" alignment="CENTER" spacing="20">

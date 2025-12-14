@@ -512,12 +512,24 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
             if (accepted) {
                 drawReplyMsg.put("result", "DRAW");
                 drawReplyMsg.put("message", "双方同意和棋，对局结束。");
-                endSession(session, "REQUESTED_DRAW", Verdict.ONGOING);
             } else {
                 drawReplyMsg.put("message", "和棋请求被拒绝，对局继续。");
             }
 
             ConnectionRegistry.broadcastToSession(session.getSessionID(), drawReplyMsg.toString());
+
+            // 如果和棋被接受，发送 GAME_END 事件并结束对局
+            if (accepted) {
+                ObjectNode endMsg = mapper.createObjectNode()
+                    .put("type", "GAME_END")
+                    .put("session_id", session.getSessionID().toString())
+                    .put("winner_id", (String) null)
+                    .put("result", "DRAW")
+                    .put("verdict", "REQUESTED_DRAW");
+                ConnectionRegistry.broadcastToSession(session.getSessionID(), endMsg.toString());
+                
+                endSession(session, "REQUESTED_DRAW", Verdict.ONGOING);
+            }
         }
     }
 
@@ -540,6 +552,15 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
                 .put("result", result)
                 .put("message", "对局结束。" + user.username + " 认输。");
             ConnectionRegistry.broadcastToSession(session.getSessionID(), resignMsg.toString());
+
+            // 发送 GAME_END 事件
+            ObjectNode endMsg = mapper.createObjectNode()
+                .put("type", "GAME_END")
+                .put("session_id", session.getSessionID().toString())
+                .put("winner_id", winnerId.toString())
+                .put("result", result)
+                .put("verdict", "RESIGN");
+            ConnectionRegistry.broadcastToSession(session.getSessionID(), endMsg.toString());
 
             endSession(session, result, Verdict.ONGOING);
         }

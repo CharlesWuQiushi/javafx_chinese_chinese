@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.layout.*?>
+
+<!-- 
+  棋盘页面 v2 - 使用统一的 ChessBoardPanel 组件
+  ChessBoardPanel 会在控制器中动态创建并添加
+-->
+<BorderPane xmlns="http://javafx.com/javafx/25"
+    xmlns:fx="http://javafx.com/fxml/1"
+    fx:id="root"
+    fx:controller="ui.ChessboardController2"
+    styleClass="game-container">
+</BorderPane>
