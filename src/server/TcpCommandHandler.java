@@ -107,6 +107,7 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
         boolean isTimed = getBoolean(params, "is_timed", false);
         int duration = getInt(params, "duration", 900); // 15 min
         int durationPerMove = getInt(params, "duration_per_move", 120);
+        boolean isRedFirst = getBoolean(params, "is_red_first", true); // 默认红方先手
 
         FENCode fenCode;
         if (fenCodeStr != null && !fenCodeStr.isBlank()) {
@@ -122,7 +123,7 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
 
         PendingSession pending = PendingSession.create(
                 user.getUserID(), user.username, isRed ? Side.RED : Side.BLACK,
-                fenCode, isTimed, duration, durationPerMove);
+                fenCode, isTimed, duration, durationPerMove, isRedFirst);
         if (pending == null) {
             sendError(ctx, "CREATE_PENDING_FAILED", "You already have an active pending session. Abandon it first.");
             return;

@@ -122,7 +122,8 @@ public class ChessboardController2 implements Initializable {
         // 创建 Session
         this.session = new Session(sessionUuid, redPlayerId, blackPlayerId,
             redPlayerNameStr, blackPlayerNameStr,
-            initialFen, info.isTimed(), info.durationPerSide(), info.durationPerMove());
+            initialFen, info.isRedFirst(), // 使用服务器传来的 isRedFirst
+            info.isTimed(), info.durationPerSide(), info.durationPerMove());
         
         // 重放历史走步
         List<TcpClient.MoveInfo> movesHistory = info.movesHistory();

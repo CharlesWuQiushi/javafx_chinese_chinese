@@ -125,6 +125,7 @@ public class TcpClient implements AutoCloseable {
         boolean isTimed,
         int durationPerSide,
         int durationPerMove,
+        boolean isRedFirst,           // 是否红方先手
         String currentSide,           // "RED" or "BLACK"  
         String currentPlayerId,
         String fenCode,
@@ -232,20 +233,21 @@ public class TcpClient implements AutoCloseable {
     // ==================== Phase 1: 对局设置请求 ====================
 
     /** 创建待处理对局 */
-    public void createPending(boolean isRed, String fenCode, boolean isTimed, int durationPerSide, int durationPerMove) {
+    public void createPending(boolean isRed, String fenCode, boolean isTimed, int durationPerSide, int durationPerMove, boolean isRedFirst) {
         var cmd = mapper.createObjectNode()
 			.put("command", "CREATE_PENDING")
 			.put("is_red", isRed)
 			.put("is_timed", isTimed)
 			.put("duration", durationPerSide)
-			.put("duration_per_move", durationPerMove);
+			.put("duration_per_move", durationPerMove)
+			.put("is_red_first", isRedFirst);
         if (fenCode != null) cmd.put("fen_code", fenCode);
         send(cmd);
     }
 
-    /** 创建待处理对局（默认设置） */
+    /** 创建待处理对局（默认设置：红方先手） */
     public void createPending() {
-        createPending(true, null, true, 600, 120);
+        createPending(true, null, true, 600, 120, true);
     }
 
     /** 邀请用户加入对局 */
@@ -544,6 +546,7 @@ public class TcpClient implements AutoCloseable {
             getBoolean(json, "is_timed"),
             getInt(json, "duration_per_side"),
             getInt(json, "duration_per_move"),
+            getBoolean(json, "is_red_first", true), // 默认红方先手
             getString(json, "current_side"),
             getString(json, "current_player_id"),
             getString(json, "fen_code"),
@@ -649,8 +652,8 @@ public class TcpClient implements AutoCloseable {
                 // 等待一会儿让连接建立
                 Thread.sleep(5000);
                 
-                // 创建一个对局
-                client.createPending(true, null, false, 600, 120);
+                // 创建一个对局（默认红方先手）
+                client.createPending(true, null, false, 600, 120, true);
                 
                 Thread.sleep(30000);
             } else {

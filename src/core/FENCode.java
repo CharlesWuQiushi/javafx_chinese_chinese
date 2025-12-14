@@ -6,14 +6,20 @@ public class FENCode {
     private String data;
     private static final String INITIAL_FEN_STRING = 
         "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR w - - 0 1";
+    private static final String INITIAL_FEN_STRING_BLACK_FIRST = 
+        "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR b - - 0 1";
     private static final String EMPTY_FEN_STRING = 
         "9/9/9/9/9/9/9/9/9/9 w - - 0 1";
     public static FENCode INITIAL_CODE;
+    public static FENCode INITIAL_CODE_BLACK_FIRST;
     public static FENCode EMPTY_CODE;
     
     static {
         INITIAL_CODE = new FENCode();
         INITIAL_CODE.data = INITIAL_FEN_STRING;
+        
+        INITIAL_CODE_BLACK_FIRST = new FENCode();
+        INITIAL_CODE_BLACK_FIRST.data = INITIAL_FEN_STRING_BLACK_FIRST;
         
         EMPTY_CODE = new FENCode();
         EMPTY_CODE.data = EMPTY_FEN_STRING;

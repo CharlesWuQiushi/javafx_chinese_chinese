@@ -14,6 +14,7 @@ public class Session {
 	protected UUID sessionID;
 	protected UUID redPlayerID, blackPlayerID;
 	protected String redPlayerName, blackPlayerName;
+	protected boolean isRedFirst;
 
 	protected ArrayList<FENCode> boardHistory;
 	protected ArrayList<MoveOnBoardNotated> movesHistory;
@@ -27,7 +28,8 @@ public class Session {
 
 	public Session(UUID sessionID, UUID redPlayerID, UUID blackPlayerID,
 			String redPlayerName, String blackPlayerName,
-			FENCode initial_layout, boolean isTimed, int durationPerSide, int durationPerMove) {
+			FENCode initial_layout, boolean isRedFirst,
+			boolean isTimed, int durationPerSide, int durationPerMove) {
 
 		this.board = new Board(initial_layout);
 		this.sessionID = sessionID;
@@ -35,6 +37,7 @@ public class Session {
 		this.blackPlayerName = blackPlayerName;
 		this.redPlayerID = redPlayerID;
 		this.blackPlayerID = blackPlayerID;
+		this.isRedFirst = isRedFirst;
 
 		this.movesHistory = new ArrayList<>();
 		this.boardHistory = new ArrayList<>();
@@ -97,7 +100,7 @@ public class Session {
 	}
 
 	public Side getCurrentSide() {
-		return boardHistory.size() % 2 == 1 ? Side.RED : Side.BLACK;
+		return (boardHistory.size() & 1) == (isRedFirst ? 1 : 0) ? Side.RED : Side.BLACK;
 	}
 
 	public UUID getCurrentPlayerID() {
@@ -144,11 +147,6 @@ public class Session {
 		return playerID.equals(redPlayerID) || playerID.equals(blackPlayerID);
 	}
 
-	/**
-	 * 悔棋操作，返回悔棋的步数（1或2），返回0表示失败
-	 * @param playerID 请求悔棋的玩家ID
-	 * @return 悔棋的步数，0表示失败
-	 */
 	public int undo(UUID playerID) {
 		synchronized (this) {
 			Side sideToMove = getCurrentSide();
@@ -160,8 +158,6 @@ public class Session {
 				delta = 1;
 			if (boardHistory.size() <= delta)
 				return 0;
-			// boardHistory: [初始, 第1步后, 第2步后, ...]
-			// 要回退 delta 步，需要获取 size - 1 - delta 索引的 FEN
 			FENCode fen = boardHistory.get(boardHistory.size() - 1 - delta);
 			fen.decodeToBoard(board);
 			int steps = delta;
@@ -206,14 +202,15 @@ public class Session {
 	/* Utils */
 
 	public ObjectNode toJsonNode(boolean detailed) {
-		ObjectNode node = mapper.createObjectNode();
 		synchronized (this) {
+			ObjectNode node = mapper.createObjectNode();
 			node.put("session_id", sessionID.toString());
 			node.put("red_player_id", redPlayerID.toString());
 			node.put("black_player_id", blackPlayerID.toString());
 			node.put("is_timed", isTimed);
 			node.put("duration_per_side", durationPerSide);
 			node.put("duration_per_move", durationPerMove);
+			node.put("is_red_first", isRedFirst);
 			node.put("current_side", getCurrentSide().name());
 			node.put("current_player_id", getCurrentPlayerID().toString());
 			node.put("fen_code", board.getFENCode().toString());

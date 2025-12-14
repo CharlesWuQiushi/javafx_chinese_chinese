@@ -34,6 +34,7 @@ public class PendingSession {
     protected final boolean isTimed;
     protected final int durationPerSide;   // 每方时间（秒）
     protected final int durationPerMove;   // 每步时间（秒）
+    protected final boolean isRedFirst;    // 红方先手（默认 true）
     
     protected UUID targetId;
     protected String targetUsername;
@@ -44,27 +45,35 @@ public class PendingSession {
 
     private PendingSession(UUID creatorId, String creatorUsername,
                         Side creatorSide, FENCode initialLayout, 
-                        boolean isTimed, int durationPerSide, int durationPerMove) {
+                        boolean isTimed, int durationPerSide, int durationPerMove,
+                        boolean isRedFirst) {
         this.sessionId = UUID.randomUUID();
         this.creatorId = creatorId;
         this.creatorUsername = creatorUsername;
         this.targetId = null;
         this.targetUsername = null;
         this.creatorSide = creatorSide;
-        this.initialLayout = initialLayout != null ? initialLayout : FENCode.INITIAL_CODE;
+        // 根据 isRedFirst 选择正确的初始 FEN 代码
+        if (initialLayout != null) {
+            this.initialLayout = initialLayout;
+        } else {
+            this.initialLayout = isRedFirst ? FENCode.INITIAL_CODE : FENCode.INITIAL_CODE_BLACK_FIRST;
+        }
         this.isTimed = isTimed;
         this.durationPerSide = durationPerSide;
         this.durationPerMove = durationPerMove;
+        this.isRedFirst = isRedFirst;
         this.invitedTargetIds = ConcurrentHashMap.newKeySet();
     }
 
     public static PendingSession create(UUID creatorId, String creatorUsername,
                                         Side creatorSide, FENCode initialLayout,
-                                        boolean isTimed, int durationPerSide, int durationPerMove) {
+                                        boolean isTimed, int durationPerSide, int durationPerMove,
+                                        boolean isRedFirst) {
         PendingSession pending = sessionByCreator.get(creatorId);
         if (pending != null) return null;
         pending = new PendingSession(creatorId, creatorUsername, creatorSide,
-                initialLayout, isTimed, durationPerSide, durationPerMove);
+                initialLayout, isTimed, durationPerSide, durationPerMove, isRedFirst);
         sessionByCreator.put(creatorId, pending);
         pendingSessions.put(pending.sessionId, pending);
         return pending;
@@ -189,6 +198,7 @@ public class PendingSession {
                 pending.getRedPlayerUsername(),
                 pending.getBlackPlayerUsername(),
                 pending.initialLayout,
+                pending.isRedFirst,
                 pending.isTimed,
                 pending.durationPerSide,
                 pending.durationPerMove
@@ -270,6 +280,7 @@ public class PendingSession {
             node.put("is_timed", isTimed);
             node.put("duration_per_side", durationPerSide);
             node.put("duration_per_move", durationPerMove);
+            node.put("is_red_first", isRedFirst);
             if (targetId != null) {
                 node.put("target_id", targetId.toString());
                 node.put("target_username", targetUsername);

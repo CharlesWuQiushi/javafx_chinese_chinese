@@ -360,7 +360,7 @@ public class GameLobbyController2 implements Initializable, LobbyStateManager.St
 
                 if (invite != null) pendingInviteTarget = invite;
 
-                tcpClient.createPending(params.isRed(), params.fen(), params.timed(), params.durationPerSide(), params.durationPerMove());
+                tcpClient.createPending(params.isRed(), params.fen(), params.timed(), params.durationPerSide(), params.durationPerMove(), params.isRedFirst());
             });
 
             // 弹窗关闭后恢复默认预览

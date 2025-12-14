@@ -139,8 +139,8 @@ public class Main extends Application {
                 rootWithBackground.getChildren().add(bgView);
             }
             
-            // 添加内容层（设置半透明背景）
-            root.getStyleClass().add("scene-content");
+            // 添加内容层：使用内联样式确保覆盖页面 CSS（保证半透明覆盖层可见）
+            root.setStyle("-fx-background-color: rgba(250, 250, 252, 0.5);");
             rootWithBackground.getChildren().add(root);
             
             Scene fxScene = new Scene(rootWithBackground, 1000, 650);

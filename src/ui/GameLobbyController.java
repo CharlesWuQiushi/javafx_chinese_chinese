@@ -332,7 +332,7 @@ public class GameLobbyController implements Initializable, LobbyStateManager.Sta
 
                 if (invite != null) pendingInviteTarget = invite;
 
-                tcpClient.createPending(params.isRed(), params.fen(), params.timed(), params.durationPerSide(), params.durationPerMove());
+                tcpClient.createPending(params.isRed(), params.fen(), params.timed(), params.durationPerSide(), params.durationPerMove(), params.isRedFirst());
             });
 
             // 弹窗关闭后：把左侧预览恢复为默认开局（避免停留在某个手工 FEN 上）

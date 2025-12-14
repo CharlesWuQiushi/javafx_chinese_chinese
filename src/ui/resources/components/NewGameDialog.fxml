@@ -11,6 +11,7 @@
 
     <fx:define>
         <ToggleGroup fx:id="sideGroup" />
+        <ToggleGroup fx:id="firstMoveGroup" />
     </fx:define>
 
     <padding>
@@ -21,8 +22,14 @@
 
     <HBox spacing="14" alignment="CENTER_LEFT">
         <Label text="持方" styleClass="text-muted"/>
-        <RadioButton fx:id="rbRed" text="红方(先手)" toggleGroup="$sideGroup" />
-        <RadioButton fx:id="rbBlack" text="黑方(后手)" toggleGroup="$sideGroup" />
+        <RadioButton fx:id="rbRed" text="红方" toggleGroup="$sideGroup" />
+        <RadioButton fx:id="rbBlack" text="黑方" toggleGroup="$sideGroup" />
+    </HBox>
+
+    <HBox spacing="14" alignment="CENTER_LEFT">
+        <Label text="先手" styleClass="text-muted"/>
+        <RadioButton fx:id="rbRedFirst" text="红方先手" toggleGroup="$firstMoveGroup" />
+        <RadioButton fx:id="rbBlackFirst" text="黑方先手" toggleGroup="$firstMoveGroup" />
     </HBox>
 
     <Separator/>

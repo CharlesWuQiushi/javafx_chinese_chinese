@@ -21,6 +21,10 @@ public class NewGameDialogController {
     @FXML private RadioButton rbRed;
     @FXML private RadioButton rbBlack;
 
+    @FXML private ToggleGroup firstMoveGroup;
+    @FXML private RadioButton rbRedFirst;
+    @FXML private RadioButton rbBlackFirst;
+
     @FXML private TextArea fenTextArea;
     @FXML private Label fenStatusLabel;
 
@@ -31,6 +35,7 @@ public class NewGameDialogController {
     @FXML
     private void initialize() {
         if (rbRed != null) rbRed.setSelected(true);
+        if (rbRedFirst != null) rbRedFirst.setSelected(true); // 默认红方先手
 
         if (durationPerSideSpinner != null) {
             durationPerSideSpinner.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(60, 60 * 60, 300, 60));
@@ -89,6 +94,7 @@ public class NewGameDialogController {
 
     public NewGameParams buildParamsOrNull() {
         boolean isRed = rbRed != null && rbRed.isSelected();
+        boolean isRedFirst = rbRedFirst != null && rbRedFirst.isSelected(); // 读取先手选择
         String fen = fenTextArea != null ? fenTextArea.getText().trim() : "";
         if (fen.isEmpty()) fen = null;
 
@@ -105,7 +111,7 @@ public class NewGameDialogController {
             }
         }
 
-        return new NewGameParams(isRed, fen, timed, timed ? perSide : 0, timed ? perMove : 0);
+        return new NewGameParams(isRed, fen, timed, timed ? perSide : 0, timed ? perMove : 0, isRedFirst);
     }
 
     public record NewGameParams(
@@ -113,6 +119,7 @@ public class NewGameDialogController {
         String fen,
         boolean timed,
         int durationPerSide,
-        int durationPerMove
+        int durationPerMove,
+        boolean isRedFirst  // 新增：是否红方先手
     ) {}
 }
