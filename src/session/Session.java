@@ -3,7 +3,9 @@ package session;
 import core.*;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -17,6 +19,7 @@ public class Session {
 	protected boolean isRedFirst;
 
 	protected ArrayList<FENCode> boardHistory;
+	private Map<String, Integer> boardHistoryIndexMap;
 	protected ArrayList<MoveOnBoardNotated> movesHistory;
 	protected Board board;
 
@@ -39,9 +42,13 @@ public class Session {
 		this.blackPlayerID = blackPlayerID;
 		this.isRedFirst = isRedFirst;
 
+		initial_layout.fixSide (isRedFirst ? Side.RED : Side.BLACK);
 		this.movesHistory = new ArrayList<>();
 		this.boardHistory = new ArrayList<>();
 		this.boardHistory.add(initial_layout);
+		this.boardHistoryIndexMap = new HashMap<>();
+		String layoutKey = initial_layout.toStringLayoutOnly();
+		this.boardHistoryIndexMap.put(layoutKey, 1);
 
 		this.isTimed = isTimed;
 		this.durationPerSide = durationPerSide;
@@ -124,25 +131,33 @@ public class Session {
 	/* Operations */
 
 	public MoveOnBoardNotated move(int fx, int fy, int tx, int ty) {
-		PieceOnBoard piece = board.at(fx, fy);
-		if (piece == null)
-			return null;
-		Side currentSide = getCurrentSide();
-		if (piece.getSide() != currentSide)
-			return null;
-		Location to = new Location(tx, ty);
-		if (!piece.legalDests().contains(to))
-			return null;
+		synchronized (this) {
+			PieceOnBoard piece = board.at(fx, fy);
+			if (piece == null)
+				return null;
+			Side currentSide = getCurrentSide();
+			if (piece.getSide() != currentSide)
+				return null;
+			Location to = new Location(tx, ty);
+			if (!piece.legalDests().contains(to))
+				return null;
 
-		MoveOnBoard mob = new MoveOnBoard(piece, to);
-		return move(mob);
+			MoveOnBoard mob = new MoveOnBoard(piece, to);
+			return move(mob);
+		}
 	}
 
 	public MoveOnBoardNotated move(MoveOnBoard m) {
 		synchronized (this) {
 			MoveOnBoardNotated mot = board.move(m);
-			boardHistory.add(new FENCode(board));
+			FENCode fencode = new FENCode(board, getCurrentSide());
+			boardHistory.add(fencode);
 			movesHistory.add(mot);
+			String layoutKey = fencode.toStringLayoutOnly();
+			int sameBoardCount = boardHistoryIndexMap
+				.compute(layoutKey, (k, v) -> v == null ? 1 : v + 1);
+			if (sameBoardCount >= 3)
+				mot.verdict = Verdict.THREEFOLD_REPETITION;
 			return mot;
 		}
 	}
@@ -166,27 +181,26 @@ public class Session {
 			fen.decodeToBoard(board);
 			int steps = delta;
 			while (delta > 0) {
-				boardHistory.removeLast();
+				var fencode = boardHistory.removeLast();
 				movesHistory.removeLast();
+				String layoutKey = fencode.toStringLayoutOnly();
+				boardHistoryIndexMap.compute(layoutKey, (k, v) -> v == null ? 0 : v - 1);
 				delta--;
 			}
 			return steps;
 		}
 	}
-	
-	/**
-	 * 从外部同步悔棋（客户端收到服务器广播时使用）
-	 * @param steps 悔棋的步数
-	 * @param fenCode 悔棋后的棋盘FEN码
-	 */
+
 	public void undoExternal(int steps, FENCode fenCode) {
 		synchronized (this) {
 			// 更新棋盘状态
 			fenCode.decodeToBoard(board);
 			// 移除历史记录
 			for (int i = 0; i < steps && !movesHistory.isEmpty(); i++) {
-				boardHistory.removeLast();
+				var fencode = boardHistory.removeLast();
 				movesHistory.removeLast();
+				String layoutKey = fencode.toStringLayoutOnly();
+				boardHistoryIndexMap.compute(layoutKey, (k, v) -> v == null ? 0 : v - 1);
 			}
 		}
 	}

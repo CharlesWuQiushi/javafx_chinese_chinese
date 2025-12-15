@@ -287,7 +287,7 @@ public class ChessboardController2 implements Initializable {
         Platform.runLater(() -> {
             String resultText;
             if (winner == null) {
-                resultText = "双方和棋";
+                resultText = "长打，或者双方和棋。";
             } else {
                 resultText = (winner == Side.RED ? "红方" : "黑方") + "获胜";
             }

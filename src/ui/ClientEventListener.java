@@ -51,17 +51,6 @@ public class ClientEventListener implements TcpClient.EventHandler {
         this.gameLobbyController2 = ctrl;
     }
 
-    // 保留旧方法签名以兼容旧代码（会被忽略）
-    @Deprecated
-    public void setChessboardController(ChessboardController ctrl) {
-        // 旧控制器，不再使用
-    }
-
-    @Deprecated
-    public void setGameLobbyController(GameLobbyController ctrl) {
-        // 旧控制器，不再使用
-    }
-
     public TcpClient getTcpClient() {
         return tcpClient;
     }

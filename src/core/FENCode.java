@@ -44,6 +44,9 @@ public class FENCode {
     public FENCode (Board b) {
         this (b, Side.RED, 0);
     }
+    public FENCode (Board b, Side sideToMove) {
+        this (b, sideToMove, 0);
+    }
     public FENCode (Board b, Side sideToMove, int halfMoveNumber) {
         StringBuilder sb = new StringBuilder();
         for (int y = 0; y < Board.HEIGHT; y++) {
@@ -82,6 +85,26 @@ public class FENCode {
     @Override
     public String toString () {
         return data;
+    }
+    public String toStringLayoutOnly () {
+        return data.split(" ")[0] + " " + (data.split(" ")[1]);
+    }
+    public String toStringLayoutOnly (Side sideToMove) {
+        return data.split(" ")[0] + " " + (sideToMove == Side.RED ? "w" : "b");
+    }
+
+    public void fixSide (Side sideToMove) {
+        var parts = data.split (" ");
+        if (parts.length >= 2) {
+            parts[1] = sideToMove == Side.RED ? "w" : "b";
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < parts.length; i++) {
+                sb.append (parts[i]);
+                if (i != parts.length - 1)
+                    sb.append (" ");
+            }
+            data = sb.toString();
+        }
     }
 
     public void decodeToBoard (Board board) {
@@ -166,12 +189,16 @@ public class FENCode {
             // 使用硬编码值 9，避免引用 Board.WIDTH 导致循环依赖
             if (x != 9) return false;
         }
-        for (char c = 'a'; c <= 'z'; c++) {
+        for (char c = 'A'; c <= 'z'; c++) {
+            if (!Character.isLetter(c)) continue;
             PieceOnSide pos = decodePiece (c);
-            if (pos == null) continue;
+            int cnt = count[Character.isUpperCase (c) ? c - 'A' + 26 : c - 'a'];
+            if (pos == null) {
+                if (cnt == 0) continue;
+                else return false;
+            }
             int cps = pos.T.COUNT_PER_SIDE;
-            if (count[Character.isUpperCase (c) ? c - 'A' + 26 : c - 'a'] > cps)
-                return false;
+            if (cnt > cps) return false;
         }
         if (args.length != 6) return false;
         if (args[1].length() != 1 || !("wbr".contains (args[1])))

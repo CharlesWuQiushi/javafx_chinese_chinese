@@ -71,11 +71,45 @@ public class UserRepository {
     }
 
     public static void removeUser (UUID userId) throws SQLException {
-        String sql = "DELETE FROM users WHERE user_id = ?";
-        try (Connection conn = DatabaseManager.getConnection();
-                PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setObject(1, userId);
-            ps.executeUpdate();
+        // To avoid foreign key constraint violations, nullify references in other tables
+        // (sessions.red_player_id, sessions.black_player_id, actions.player_id)
+        // before deleting the user. Do this in a transaction so it's atomic.
+        try (Connection conn = DatabaseManager.getConnection()) {
+            boolean origAuto = conn.getAutoCommit();
+            try {
+                conn.setAutoCommit(false);
+
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "UPDATE sessions SET red_player_id = NULL WHERE red_player_id = ?")) {
+                    ps.setObject(1, userId);
+                    ps.executeUpdate();
+                }
+
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "UPDATE sessions SET black_player_id = NULL WHERE black_player_id = ?")) {
+                    ps.setObject(1, userId);
+                    ps.executeUpdate();
+                }
+
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "UPDATE actions SET player_id = NULL WHERE player_id = ?")) {
+                    ps.setObject(1, userId);
+                    ps.executeUpdate();
+                }
+
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "DELETE FROM users WHERE user_id = ?")) {
+                    ps.setObject(1, userId);
+                    ps.executeUpdate();
+                }
+
+                conn.commit();
+            } catch (SQLException e) {
+                try { conn.rollback(); } catch (SQLException ex) { /* ignore */ }
+                throw e;
+            } finally {
+                try { conn.setAutoCommit(origAuto); } catch (SQLException ex) { /* ignore */ }
+            }
         }
     }
 }

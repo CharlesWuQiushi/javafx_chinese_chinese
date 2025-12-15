@@ -48,14 +48,14 @@
         <!-- 历史对局：搜索 -->
         <VBox fx:id="historyTools" spacing="8" visible="true" managed="true">
             <Label text="搜索对手" styleClass="text-muted" />
-            <TextField fx:id="historySearchUser" promptText="输入对手用户名" />
+            <TextField fx:id="historySearchUser" promptText="输入对手用户名" onAction="#onHistorySearch" />
         </VBox>
 
         <!-- 新对局：创建/邀请 -->
         <VBox fx:id="newGameTools" spacing="8" visible="false" managed="false">
             <Button fx:id="btnCreateNewGame" text="+ 新对局" onAction="#onCreateNewGame" />
-            <Label text="创建后可邀请对手（可选）" styleClass="text-muted" />
-            <TextField fx:id="inviteUsernameField" promptText="对手用户名（可选）" />
+            <Label text="邀请对手……" styleClass="text-muted" />
+            <TextField fx:id="inviteUsernameField" promptText="对手用户名" />
         </VBox>
 
         <!-- 卡片列表 -->

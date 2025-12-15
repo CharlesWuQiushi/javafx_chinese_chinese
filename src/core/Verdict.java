@@ -6,7 +6,7 @@ public enum Verdict {
 	CHECKMATE("将死", true, true),
 	STALEMATE("困毙", true, false),
 	SUICIDE("自杀", true, false),
-	PERPETUAL_CHECK("长打", true, false);
+	THREEFOLD_REPETITION("长打", true, false);
 
 	public final String readable;
 	public final boolean isTerminal;

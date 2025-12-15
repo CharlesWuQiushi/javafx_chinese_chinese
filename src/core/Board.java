@@ -154,6 +154,15 @@ public class Board {
         for (var advPos : advisors)
             if (!inPalaceBounds (Side.BLACK, advPos))
                 return false;
+        
+        var elephants = findLocation (Elephant.$, Side.RED);
+        for (var elePos : elephants)
+            if (!inSideBounds (Side.RED, elePos))
+                return false;
+        elephants = findLocation (Elephant.$, Side.BLACK);
+        for (var elePos : elephants)
+            if (!inSideBounds (Side.BLACK, elePos))
+                return false;
 
         return !Verdict.isStale(this, sideToMove)
             && !Verdict.isOnCheck (this, sideToMove.opposite());

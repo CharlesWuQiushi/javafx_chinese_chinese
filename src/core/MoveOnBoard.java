@@ -2,7 +2,7 @@ package core;
 
 public class MoveOnBoard extends Move {
 	public final FENCode boardCode;
-	public final Verdict verdict;
+	public Verdict verdict;
 
 	public MoveOnBoard (PieceOnBoard pob, Location to) {
 		super (pob, to);

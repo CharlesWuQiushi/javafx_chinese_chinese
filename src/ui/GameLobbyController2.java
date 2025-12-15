@@ -266,6 +266,15 @@ public class GameLobbyController2 implements Initializable, LobbyStateManager.St
         new Thread(task, "history-loader").start();
     }
 
+    /**
+     * Called when user presses Enter in the history search box.
+     */
+    @FXML
+    private void onHistorySearch() {
+        historyCurrentPage = 0;
+        loadHistorySessions();
+    }
+
     private void renderHistoryCards(List<SessionSummary> sessions) {
         if (sessionCardList == null) return;
         sessionCardList.getChildren().clear();
