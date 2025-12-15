@@ -16,30 +16,25 @@
         <Insets top="10" right="12" bottom="10" left="12"/>
     </padding>
 
-    <!-- 顶部：标题 + 状态（非历史对局使用） -->
     <HBox fx:id="titleBox" spacing="8" alignment="CENTER_LEFT">
-        <Label fx:id="titleLabel" text="Title" styleClass="text-bold" HBox.hgrow="ALWAYS"/>
+    <Label fx:id="titleLabel" text="对局" styleClass="text-bold" HBox.hgrow="ALWAYS"/>
         <Label fx:id="statusLabel" text="" styleClass="text-muted"/>
     </HBox>
 
-    <!-- 历史对局专用：先手 vs 后手（根据 isRedFirst 动态填充）-->
     <HBox fx:id="historyTitleBox" spacing="4" alignment="CENTER_LEFT" managed="false" visible="false">
         <Label fx:id="redPlayerLabel" text="" styleClass="text-bold"/>
         <Label text=" - " styleClass="text-muted"/>
         <Label fx:id="blackPlayerLabel" text="" styleClass="text-bold"/>
     </HBox>
 
-    <!-- 中间：副标题 -->
-    <Label fx:id="subtitleLabel" text="Subtitle" styleClass="text-muted" wrapText="true" maxWidth="Infinity"/>
+    <Label fx:id="subtitleLabel" text="说明" styleClass="text-muted" wrapText="true" maxWidth="Infinity"/>
 
-    <!-- 元信息行 -->
     <HBox spacing="10">
         <Label fx:id="metaLeftLabel" text="" styleClass="text-muted"/>
         <Region HBox.hgrow="ALWAYS"/>
         <Label fx:id="metaRightLabel" text="" styleClass="text-muted"/>
     </HBox>
 
-    <!-- 底部：动态按钮区 -->
     <FlowPane fx:id="actionPane" hgap="8" vgap="6" alignment="CENTER_LEFT"/>
 
 </VBox>

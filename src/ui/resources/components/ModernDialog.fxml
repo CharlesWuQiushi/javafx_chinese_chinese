@@ -18,19 +18,15 @@
         <Insets top="24" right="28" bottom="24" left="28"/>
     </padding>
 
-    <!-- 图标 + 标题 -->
     <HBox fx:id="headerBox" spacing="12" alignment="CENTER_LEFT">
         <Label fx:id="iconLabel" styleClass="dialog-icon"/>
         <Label fx:id="titleLabel" styleClass="title-3" wrapText="true"/>
     </HBox>
 
-    <!-- 消息内容 -->
     <Label fx:id="messageLabel" styleClass="text" wrapText="true" maxWidth="420"/>
 
-    <!-- 可选：自定义内容区 -->
     <VBox fx:id="contentArea" spacing="10"/>
 
-    <!-- 按钮区 -->
     <HBox fx:id="buttonBar" spacing="12" alignment="CENTER_RIGHT">
         <padding>
             <Insets top="8"/>

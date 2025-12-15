@@ -5,35 +5,19 @@ import client.TcpClient.*;
 import javafx.application.Platform;
 import ui.components.ModernDialog;
 
-/**
- * TCP 事件监听器 - 单例模式
- * <p>
- * 职责：
- * 1. 实现 TcpClient.EventHandler 接收服务器推送事件
- * 2. 通过 LobbyStateManager 维护本地状态
- * 3. 桥接 TcpClient 与 UI 控制器（ChessboardController2, GameLobbyController2）
- * <p>
- * 使用 Java 25 现代特性：pattern matching switch
- */
 public class ClientEventListener implements TcpClient.EventHandler {
 
     private static final ClientEventListener INSTANCE = new ClientEventListener();
 
-    // 依赖
     private TcpClient tcpClient;
     private ChessboardController2 chessboardController2;
     private GameLobbyController2 gameLobbyController2;
 
-    // 状态管理器
     private final LobbyStateManager stateManager = LobbyStateManager.getInstance();
-
-    // 待初始化的对局信息（用于切换到 Chessboard 时传递）
     private GameSessionInfo pendingGameStart;
 
     private ClientEventListener() {
     }
-
-    // ==================== 访问器 ====================
 
     public static ClientEventListener getInstance() {
         return INSTANCE;
@@ -67,7 +51,6 @@ public class ClientEventListener implements TcpClient.EventHandler {
         this.pendingGameStart = session;
     }
 
-    // ==================== 事件处理 ====================
 
     @Override
     public void onEvent(ServerEvent event) {
@@ -76,7 +59,7 @@ public class ClientEventListener implements TcpClient.EventHandler {
 
     private void dispatch(ServerEvent event) {
         switch (event) {
-            // === 连接事件 ===
+            // CONNECTION
             case Connected e -> log("Connected: " + e.message());
             case Authenticated e -> onAuthenticated(e.state());
             case Kicked e -> {
@@ -86,16 +69,14 @@ public class ClientEventListener implements TcpClient.EventHandler {
             }
             case Disconnected e -> showError("连接断开", e.reason());
             case RequestError e -> showError("错误 [" + e.code() + "]", e.message());
-            case Pong e -> {
-            } // 忽略心跳响应
+            case Pong e -> {}
 
-            // === Phase 1: 对局准备事件 ===
+            // Phase 1
             case SessionCreated e -> onSessionCreated(e.session());
             case SessionInvite e -> onSessionInvite(e.session());
             case InviteSent e -> showInfo("邀请已发送", "已邀请 " + e.targetUsername());
             case InvitationDeclined e -> {
                 showInfo("邀请被拒绝", e.declinedBy() + " 拒绝了邀请");
-                // 邀请被拒绝不影响本地状态（对方拒绝的是我发的邀请）
             }
             case InvitationAutoDeclined e -> log("邀请自动拒绝: " + e.reason());
             case PlayerJoined e -> onPlayerJoined(e);
@@ -103,7 +84,7 @@ public class ClientEventListener implements TcpClient.EventHandler {
             case PlayerReady e -> onPlayerReady(e);
             case SessionCancelled e -> onSessionCancelled(e);
 
-            // === Phase 2: 游戏进行事件 ===
+            // Phase 2
             case GameStart e -> onGameStart(e.session(), e.message());
             case Move e -> {
                 if (chessboardController2 != null)
@@ -116,7 +97,6 @@ public class ClientEventListener implements TcpClient.EventHandler {
             case DrawRequest e -> onDrawRequest(e.sessionId());
             case DrawReply e -> {
                 if (e.accepted()) {
-                    // 和棋接受，ChessboardController2 会显示结束弹窗
                     if (chessboardController2 != null)
                         chessboardController2.handleDrawAccepted();
                 } else {
@@ -136,14 +116,10 @@ public class ClientEventListener implements TcpClient.EventHandler {
         }
     }
 
-    // ==================== 事件处理方法 ====================
-
     private void onAuthenticated(ReconnectState state) {
-        // 用 ReconnectState 初始化本地状态
         stateManager.initFromReconnectState(state);
 
         if (state.hasOngoingSession()) {
-            // 有进行中的对局，直接恢复
             pendingGameStart = state.ongoingSession();
             Main.switchTo(Main.AppScene.CHESSBOARD);
             showInfo("对局已恢复", "已恢复到进行中的对局");
@@ -159,7 +135,6 @@ public class ClientEventListener implements TcpClient.EventHandler {
         showInfo("对局已创建", "您执" + (session.creatorSide().equals("RED") ? "红" : "黑") + "方。\n计时: " +
                 (session.isTimed() ? (session.durationPerSide() / 60 + " 分钟/方，每步计时 " + session.durationPerMove() + " 秒") : "不计时"));
 
-        // 通知 GameLobbyController2（用于发送待处理邀请）
         if (gameLobbyController2 != null) {
             gameLobbyController2.onPendingSessionCreated(session);
         }
@@ -168,7 +143,6 @@ public class ClientEventListener implements TcpClient.EventHandler {
     private void onSessionInvite(PendingSessionInfo session) {
         stateManager.onInvitationReceived(session);
 
-        // 只显示提示，用户通过新对局卡片接受/拒绝
         ModernDialog.showInfo(Main.getPrimaryStage(),
                 "收到对局邀请",
                 session.creatorUsername() + " 邀请您对弈\n请在「新对局」页签中查看");
@@ -204,7 +178,6 @@ public class ClientEventListener implements TcpClient.EventHandler {
 
     private void onGameEnd(GameEnd e) {
         stateManager.onGameEnd(e.sessionId());
-        // 让 ChessboardController2 处理弹窗，不在这里重复显示
         if (chessboardController2 != null) {
             chessboardController2.onGameEnded();
         }
@@ -224,7 +197,6 @@ public class ClientEventListener implements TcpClient.EventHandler {
             tcpClient.replyDraw(sessionId, accept);
     }
 
-    // ==================== 工具方法 ====================
 
     private void showInfo(String title, String message) {
         ModernDialog.showInfo(Main.getPrimaryStage(), title, message);

@@ -1,6 +1,5 @@
 package server;
 
-import client.ServerConfig;
 import io.netty.bootstrap.ServerBootstrap;
 import io.netty.channel.*;
 import io.netty.channel.nio.NioEventLoopGroup;
@@ -9,9 +8,6 @@ import io.netty.channel.socket.nio.NioServerSocketChannel;
 import io.netty.handler.codec.json.JsonObjectDecoder;
 import io.netty.handler.codec.string.StringDecoder;
 import io.netty.handler.codec.string.StringEncoder;
-import io.netty.handler.ssl.SslContext;
-import io.netty.handler.ssl.SslContextBuilder;
-import io.netty.handler.ssl.util.SelfSignedCertificate;
 import io.netty.handler.timeout.IdleStateHandler;
 import io.netty.util.CharsetUtil;
 
@@ -37,11 +33,6 @@ public class NettyTcpServer {
             System.err.println("[TCP] ERROR: TCP server not started.");
             return;
         }
-        SslContext sslCtx = null;
-        if (!ServerConfig.USE_PLAINTEXT) {
-            SelfSignedCertificate ssc = new SelfSignedCertificate();
-            sslCtx = SslContextBuilder.forServer(ssc.certificate(), ssc.privateKey()).build();
-        }
 
         bossGroup = new NioEventLoopGroup(1);
         workerGroup = new NioEventLoopGroup();
@@ -49,34 +40,27 @@ public class NettyTcpServer {
         try {
             ServerBootstrap b = new ServerBootstrap();
             b.group(bossGroup, workerGroup)
-                .channel(NioServerSocketChannel.class)
-                .childHandler(new ChannelInitializer<SocketChannel>() {
-                    @Override
-                    protected void initChannel(SocketChannel ch) {
-                        ChannelPipeline p = ch.pipeline();
-                        if (sslCtx != null) {
-                            p.addLast("ssl", sslCtx.newHandler(ch.alloc()));
+                    .channel(NioServerSocketChannel.class)
+                    .childHandler(new ChannelInitializer<SocketChannel>() {
+                        @Override
+                        protected void initChannel(SocketChannel ch) {
+                            ChannelPipeline p = ch.pipeline();
+                            p.addLast("idle", new IdleStateHandler(60, 30, 0, TimeUnit.SECONDS));
+                            p.addLast("jsonDecoder", new JsonObjectDecoder());
+                            p.addLast("stringDecoder", new StringDecoder(CharsetUtil.UTF_8));
+                            p.addLast("stringEncoder", new StringEncoder(CharsetUtil.UTF_8));
+                            p.addLast("handler", new TcpCommandHandler());
                         }
-                        p.addLast("idle", new IdleStateHandler(60, 30, 0, TimeUnit.SECONDS));
-                        p.addLast("jsonDecoder", new JsonObjectDecoder());
-                        p.addLast("stringDecoder", new StringDecoder(CharsetUtil.UTF_8));
-                        p.addLast("stringEncoder", new StringEncoder(CharsetUtil.UTF_8));
-                        p.addLast("handler", new TcpCommandHandler());
-                    }
-                })
-                .option(ChannelOption.SO_BACKLOG, 128)
-                .childOption(ChannelOption.SO_KEEPALIVE, true)
-                .childOption(ChannelOption.TCP_NODELAY, true);
+                    })
+                    .option(ChannelOption.SO_BACKLOG, 128)
+                    .childOption(ChannelOption.SO_KEEPALIVE, true)
+                    .childOption(ChannelOption.TCP_NODELAY, true);
 
             ChannelFuture f = b.bind(port).sync();
             serverChannel = f.channel();
 
             System.out.println("[TCP] TCP Server started on port " + port);
-            if (ServerConfig.USE_PLAINTEXT) {
-                System.out.println("[TCP] Running in plaintext (no TLS)");
-            } else {
-                System.out.println("[TCP] TLS/SSL encryption enabled");
-            }
+            System.out.println("[TCP] Running in plaintext");
 
             f.channel().closeFuture().sync();
         } finally {

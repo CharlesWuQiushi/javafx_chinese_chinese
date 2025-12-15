@@ -25,9 +25,9 @@ public class HttpRequestHandler extends SimpleChannelInboundHandler<FullHttpRequ
         String uri = request.uri();
         HttpMethod method = request.method();
 
-        if (method != HttpMethod.POST) {
-            sendResponse(ctx, HttpResponseStatus.METHOD_NOT_ALLOWED,
-                    error("只支持 POST 方法"));
+    if (method != HttpMethod.POST) {
+        sendResponse(ctx, HttpResponseStatus.METHOD_NOT_ALLOWED,
+            error("仅支持 POST 请求。"));
             return;
         }
 
@@ -36,9 +36,9 @@ public class HttpRequestHandler extends SimpleChannelInboundHandler<FullHttpRequ
         JsonNode params;
         try {
             params = mapper.readTree(body);
-        } catch (Exception e) {
-            sendResponse(ctx, HttpResponseStatus.BAD_REQUEST,
-                    error("无效的 JSON 格式"));
+    } catch (Exception e) {
+        sendResponse(ctx, HttpResponseStatus.BAD_REQUEST,
+            error("JSON 格式无效。"));
             return;
         }
 
@@ -51,7 +51,7 @@ public class HttpRequestHandler extends SimpleChannelInboundHandler<FullHttpRequ
                 case "/login" -> handleLogin(params);
                 case "/sessions" -> handleSessions(params);
                 case "/session" -> handleSession(params);
-                default -> error("未知接口");
+                default -> error("未知接口。");
             };
             status = response.contains("error") ? switch (uri) {
                 case "/register" -> HttpResponseStatus.BAD_REQUEST;
@@ -60,7 +60,7 @@ public class HttpRequestHandler extends SimpleChannelInboundHandler<FullHttpRequ
             } : HttpResponseStatus.OK;
         } catch (Exception e) {
             e.printStackTrace();
-            response = error("服务器内部错误: " + e.getMessage());
+            response = error("服务器内部错误：" + e.getMessage());
             status = HttpResponseStatus.INTERNAL_SERVER_ERROR;
         }
 
@@ -75,7 +75,7 @@ public class HttpRequestHandler extends SimpleChannelInboundHandler<FullHttpRequ
 
     private static String preValidate(String username, String password) {
         if (username == null || password == null) {
-            return error("需要用户名和密码");
+            return error("请输入用户名和密码。");
         }
         var usernameValidation = User.isValidUsername(username);
         var passwordValidation = User.isValidPassword(password);
@@ -99,12 +99,12 @@ public class HttpRequestHandler extends SimpleChannelInboundHandler<FullHttpRequ
             return preValidationError;
         }
         if (UserRepository.findByUsername(username) != null) {
-            return error("用户名已存在");
+            return error("用户名已被占用。");
         }
 
         User user = new User(username, password);
         if (user.isGuest() && !isGuest)
-            return error("无法注册以“guest_”开头的游客账户。请更换用户名。");
+            return error("禁止以 'guest_' 开头注册，请换个用户名。");
         UserRepository.save(user);
         return String.format(
                 "{\"success\": true, \"user_id\": \"%s\", \"message\": \"注册成功\"}",
@@ -120,12 +120,12 @@ public class HttpRequestHandler extends SimpleChannelInboundHandler<FullHttpRequ
         }
         User user = UserRepository.findByUsername(username);
         if (user == null) {
-            return error("用户未找到");
+            return error("找不到该用户。");
         }
 
         Object result = user.verify(password);
         if (result instanceof Boolean && !(Boolean) result) {
-            return error("密码错误");
+            return error("密码错误，请重试。");
         }
 
         String token = (String) result;
@@ -140,7 +140,7 @@ public class HttpRequestHandler extends SimpleChannelInboundHandler<FullHttpRequ
         String token = getString(params, "token");
         User user = UserRepository.findByToken(token);
         if (user == null) {
-            return error("无效或过期的 token");
+            return error("token 无效或已过期，请重新登录。");
         }
 
         String oppUsername = getString(params, "username"); // 可选，为 null 时不筛选
@@ -150,7 +150,7 @@ public class HttpRequestHandler extends SimpleChannelInboundHandler<FullHttpRequ
         start = Math.max(0, start);
         end = Math.min(end, start + SessionRepository.MAX_SESSION_PER_QUERY - 1);
         if (end < start)
-            return error("end 不能小于 start");
+            return error("参数错误：end 不应小于 start。");
 
         var page = SessionRepository.findSessionsByUser(
                 user.getUserID(), oppUsername, start, end);
@@ -175,26 +175,26 @@ public class HttpRequestHandler extends SimpleChannelInboundHandler<FullHttpRequ
         String token = getString(params, "token");
         User user = UserRepository.findByToken(token);
         if (user == null) {
-            return error("无效或过期的 token");
+            return error("token 无效或已过期，请重新登录。");
         }
 
         String sessionIdStr = getString(params, "session_id");
         if (sessionIdStr == null) {
-            return error("需要 session_id");
+            return error("缺少 session_id。");
         }
         UUID sessionId;
         try {
             sessionId = UUID.fromString(sessionIdStr);
         } catch (IllegalArgumentException e) {
-            return error("无效的 session_id 格式");
+            return error("session_id 格式不正确。");
         }
         SessionRecord session = SessionRepository.findById(sessionId);
         if (session == null) {
-            return error("未找到会话");
+            return error("未找到该对局。");
         }
         UUID userId = user.getUserID();
         if (!userId.equals(session.redPlayerId) && !userId.equals(session.blackPlayerId)) {
-            return error("访问被拒绝：您不是此棋局的参与者。");
+            return error("访问被拒：你不是本局参与者。");
         }
 
         List<ActionRecord> actions = ActionRepository.findBySession(sessionId);

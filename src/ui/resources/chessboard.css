@@ -1,16 +1,13 @@
-/* ========== 全局 ========== */
 .root {
     -fx-font-family: "Microsoft YaHei", "KaiTi", "SimSun", sans-serif;
     -fx-background-color: -color-bg-default;
 }
 
-/* ========== 游戏容器 ========== */
 .game-container {
     -fx-background-color: -color-bg-subtle;
     -fx-alignment: center;
 }
 
-/* ========== 状态横幅 ========== */
 .status-banner {
     -fx-font-size: 24px;
     -fx-font-weight: bold;
@@ -20,14 +17,12 @@
     -fx-alignment: center;
 }
 
-/* ========== 棋盘容器 ========== */
 .board-container {
     -fx-background-color: -color-bg-default;
     -fx-effect: dropshadow(gaussian, -color-shadow-default, 15, 0, 0, 5);
             -fx-padding: 10;
 }
 
-/* ========== 历史容器 ========== */
 .history-container {
     -fx-background-color: -color-bg-overlay;
         -fx-padding: 20;
@@ -43,7 +38,6 @@
     -fx-alignment: center;
 }
 
-/* ========== 历史按钮 - 使用 Atlanta 基础样式 ========== */
 .history-button {
     -fx-pref-width: 240;
     -fx-pref-height: 36;
@@ -71,7 +65,6 @@
     -fx-text-fill: -color-accent-emphasis;
 }
 
-/* ========== 工具按钮 ========== */
 .tool-buttons {
     -fx-spacing: 10;
     -fx-alignment: center;
@@ -84,7 +77,6 @@
     -fx-font-weight: bold;
 }
 
-/* ========== 棋子样式 ========== */
 .chess-piece {
     -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.5), 12, 0.2, 3, 4);
     -fx-cursor: hand;
@@ -96,7 +88,6 @@
     -fx-scale-y: 1.08;
 }
 
-/* ========== 合法移动标记 ========== */
 .legal-move-indicator {
     -fx-stroke: white;
     -fx-stroke-width: 1.5;
@@ -119,7 +110,6 @@
     -fx-stroke-width: 2;
 }
 
-/* ========== 滚动条美化 ========== */
 .scroll-bar .thumb {
     -fx-background-color: -color-base-3;
     }
@@ -127,7 +117,6 @@
     -fx-background-color: -color-base-5;
 }
 
-/* ========== 回放模式导航 ========== */
 .replay-nav {
     -fx-padding: 10 0;
     -fx-border-color: -color-border-default;
@@ -157,26 +146,22 @@
     -fx-alignment: center;
 }
 
-/* ========== 返回按钮 - 使用 Atlanta 样式 ========== */
 .back-button {
     -fx-pref-width: 100;
     -fx-max-width: 120;
     -fx-font-weight: bold;
 }
 
-/* ========== 回放模式标题样式 ========== */
 .history-title.replay-mode {
     -fx-text-fill: -color-fg-muted;
 }
 
-/* ========== 禁用状态的工具按钮 ========== */
 .tool-button:disabled {
     -fx-opacity: 0.4;
     -fx-background-color: -color-base-5;
     -fx-cursor: default;
 }
 
-/* ========== 历史表头 ========== */
 .history-header {
     -fx-background-color: -color-bg-inset;
         -fx-padding: 8 5;
@@ -190,7 +175,6 @@
     -fx-alignment: center;
 }
 
-/* ========== 历史记录滚动区 ========== */
 .history-scroll {
     -fx-background-color: transparent;
 }
@@ -202,7 +186,6 @@
     -fx-padding: 5 0;
 }
 
-/* ========== 回合行 ========== */
 .history-row {
     -fx-spacing: 5;
     -fx-alignment: center-left;
@@ -215,7 +198,6 @@
     -fx-alignment: center;
 }
 
-/* ========== 走棋按钮（单步） ========== */
 .move-button {
     -fx-min-width: 85;
     -fx-max-width: 85;
@@ -254,13 +236,11 @@
     -fx-pref-height: 32;
 }
 
-/* ========== 右侧面板 ========== */
 .right-panel {
     -fx-min-width: 280;
     -fx-max-width: 320;
 }
 
-/* ========== 玩家信息面板 ========== */
 .player-panel {
     -fx-background-color: -color-bg-overlay;
     -fx-border-color: -color-border-default;

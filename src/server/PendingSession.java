@@ -6,15 +6,10 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.SynchronousQueue;
-import java.util.concurrent.atomic.AtomicReference;
-
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import core.FENCode;
 import core.Side;
-import io.netty.util.internal.ConcurrentSet;
 import session.Session;
 
 import static server.JsonHelpers.*;
@@ -32,9 +27,9 @@ public class PendingSession {
     protected final Side creatorSide;
     protected final FENCode initialLayout;
     protected final boolean isTimed;
-    protected final int durationPerSide;   // 每方时间（秒）
-    protected final int durationPerMove;   // 每步时间（秒）
-    protected final boolean isRedFirst;    // 红方先手（默认 true）
+    protected final int durationPerSide;
+    protected final int durationPerMove;
+    protected final boolean isRedFirst;
     
     protected UUID targetId;
     protected String targetUsername;
@@ -53,12 +48,8 @@ public class PendingSession {
         this.targetId = null;
         this.targetUsername = null;
         this.creatorSide = creatorSide;
-        // 根据 isRedFirst 选择正确的初始 FEN 代码
-        if (initialLayout != null) {
-            this.initialLayout = initialLayout;
-        } else {
-            this.initialLayout = isRedFirst ? FENCode.INITIAL_CODE : FENCode.INITIAL_CODE_BLACK_FIRST;
-        }
+        initialLayout.fixSide(isRedFirst ? Side.RED : Side.BLACK);
+        this.initialLayout = initialLayout;
         this.isTimed = isTimed;
         this.durationPerSide = durationPerSide;
         this.durationPerMove = durationPerMove;

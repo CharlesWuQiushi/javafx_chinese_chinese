@@ -21,10 +21,8 @@ import ui.ResourcesManager;
 
 public class GamePane extends Pane {
 
-    // 比例常量：9:10 宽高比
     private static final double ASPECT_RATIO = 9.0 / 10.0;
     
-    // 默认尺寸（用于计算相对位置）
     public static final int BOARD_WIDTH = 600;
     public static final int BOARD_HEIGHT = 700;
     public static final int CELL_WIDTH = BOARD_WIDTH / 9;
@@ -43,8 +41,6 @@ public class GamePane extends Pane {
     private Consumer<PieceOnBoard> onPieceSelected;
     private Consumer<MoveOnBoard> onMoveAnimationComplete;
 
-    // ==================== 构造函数 ====================
-
     public GamePane() {
         initialize();
     }
@@ -55,9 +51,8 @@ public class GamePane extends Pane {
     }
 
     private void initialize() {
-        // 不再固定尺寸，允许父容器决定大小
         setPrefSize(BOARD_WIDTH, BOARD_HEIGHT);
-        setMinSize(100, 100);  // 最小尺寸防止过小
+        setMinSize(100, 100);
         setupBoardBackground();
         getStyleClass().add("game-pane");
         
@@ -76,14 +71,10 @@ public class GamePane extends Pane {
             System.err.println("无法加载棋盘背景图片: " + e.getMessage());
         }
     }
-    
-    /** 重新布局棋盘 */
     private void layoutBoard() {
         double w = getWidth();
         double h = getHeight();
         if (w <= 0 || h <= 0) return;
-        
-        // 计算保持 9:10 宽高比的最大尺寸
         double targetW = w;
         double targetH = targetW / ASPECT_RATIO;
         if (targetH > h) {
@@ -91,21 +82,17 @@ public class GamePane extends Pane {
             targetW = targetH * ASPECT_RATIO;
         }
         
-        // 居中偏移
         double offsetX = (w - targetW) / 2.0;
         double offsetY = (h - targetH) / 2.0;
         
-        // 更新背景图
         boardBackground.setFitWidth(targetW);
         boardBackground.setFitHeight(targetH);
         boardBackground.setLayoutX(offsetX);
         boardBackground.setLayoutY(offsetY);
         
-        // 重新布局棋子
         refreshDisplay();
     }
     
-    /** 获取当前实际棋盘宽度 */
     private double getActualBoardWidth() {
         double w = getWidth();
         double h = getHeight();
@@ -120,7 +107,6 @@ public class GamePane extends Pane {
         return targetW;
     }
     
-    /** 获取当前实际棋盘高度 */
     private double getActualBoardHeight() {
         double w = getWidth();
         double h = getHeight();
@@ -135,26 +121,22 @@ public class GamePane extends Pane {
         return targetH;
     }
     
-    /** 获取棋盘左上角X偏移 */
     private double getBoardOffsetX() {
         double w = getWidth();
         double actualW = getActualBoardWidth();
         return (w - actualW) / 2.0;
     }
     
-    /** 获取棋盘左上角Y偏移 */
     private double getBoardOffsetY() {
         double h = getHeight();
         double actualH = getActualBoardHeight();
         return (h - actualH) / 2.0;
     }
     
-    /** 获取当前格子宽度 */
     private double getCellWidth() {
         return getActualBoardWidth() / 9.0;
     }
     
-    /** 获取当前格子高度 */
     private double getCellHeight() {
         return getActualBoardHeight() / 10.0;
     }
@@ -233,12 +215,12 @@ public class GamePane extends Pane {
             return;
 
         Platform.runLater(() -> {
-            ArrayList<Location> kingLocations = board.findLocation(General.$, sideInCheck);
-            if (!kingLocations.isEmpty()) {
-                Location kingLoc = kingLocations.getFirst();
-                ImageView kingView = pieceViews.get(kingLoc);
-                if (kingView != null) {
-                    playKingFlashAnimation(kingView);
+            ArrayList<Location> generalLocations = board.findLocation(General.$, sideInCheck);
+            if (!generalLocations.isEmpty()) {
+                Location generalLoc = generalLocations.getFirst();
+                ImageView generalView = pieceViews.get(generalLoc);
+                if (generalView != null) {
+                    playGeneralFlashAnimation(generalView);
                 }
             }
         });
@@ -248,16 +230,16 @@ public class GamePane extends Pane {
         if (board == null)
             return;
 
-        ArrayList<Location> kingLocations = board.findLocation(General.$, sideInCheck);
-        if (!kingLocations.isEmpty()) {
-            Location kingLoc = kingLocations.getFirst();
-            ImageView kingView = pieceViews.get(kingLoc);
-            if (kingView != null) {
+        ArrayList<Location> generalLocations = board.findLocation(General.$, sideInCheck);
+        if (!generalLocations.isEmpty()) {
+            Location generalLoc = generalLocations.getFirst();
+            ImageView generalView = pieceViews.get(generalLoc);
+            if (generalView != null) {
                 DropShadow redGlow = new DropShadow();
                 redGlow.setColor(Color.RED);
                 redGlow.setRadius(15);
                 redGlow.setSpread(0.5);
-                kingView.setEffect(redGlow);
+                generalView.setEffect(redGlow);
             }
         }
     }
@@ -339,7 +321,6 @@ public class GamePane extends Pane {
         view.setFitHeight(getCellHeight() * 0.8);
         view.getStyleClass().add("chess-piece");
 
-        // 设置交互事件
         view.setOnMouseClicked(e -> {
             if (!interactive.get() || isAnimating)
                 return;
@@ -355,7 +336,6 @@ public class GamePane extends Pane {
         double boardOffsetX = getBoardOffsetX();
         double boardOffsetY = getBoardOffsetY();
         
-        // 更新棋子尺寸
         view.setFitWidth(cellW * 0.8);
         view.setFitHeight(cellH * 0.8);
         
@@ -367,70 +347,30 @@ public class GamePane extends Pane {
 
     private void checkAndHighlightCheck() {
         for (Side side : Side.values()) {
-            if (isKingInCheck(side)) {
+            if (isOnCheck(side)) {
                 highlightCheck(side);
             }
         }
     }
 
-    /** 检查指定方的将是否被将军 */
-    public boolean isKingInCheck(Side side) {
-        if (board == null)
-            return false;
-
-        ArrayList<Location> kingLocations = board.findLocation(General.$, side);
-        if (kingLocations.isEmpty())
-            return false;
-
-        Location kingLoc = kingLocations.getFirst();
-        Side opponentSide = side.opposite();
-        ArrayList<PieceOnBoard> opponentPieces = board.getOnBoardPieces(opponentSide);
-
-        for (PieceOnBoard opponent : opponentPieces) {
-            for (MoveOnBoard move : opponent.legalMoves()) {
-                if (move.to.equals(kingLoc)) {
-                    return true;
-                }
-            }
-        }
-        return false;
+    public boolean isOnCheck(Side side) {
+        return Verdict.isOnCheck(board, side);
     }
     
-    /** 检查指定方是否被将死（无合法走步且被将军） */
     public boolean isCheckmate(Side side) {
-        if (board == null) return false;
-        if (!isKingInCheck(side)) return false;
-        
-        // 检查是否有任何合法走步
-        for (PieceOnBoard piece : board.getOnBoardPieces(side)) {
-            if (!piece.legalMoves().isEmpty()) {
-                return false;
-            }
-        }
-        return true;
+        return Verdict.isOnCheck(board, side) && Verdict.isStale (board, side);
     }
     
-    /** 检查指定方是否被困毙（无合法走步但未被将军） */
     public boolean isStalemate(Side side) {
-        if (board == null) return false;
-        if (isKingInCheck(side)) return false;
-        
-        // 检查是否有任何合法走步
-        for (PieceOnBoard piece : board.getOnBoardPieces(side)) {
-            if (!piece.legalMoves().isEmpty()) {
-                return false;
-            }
-        }
-        return true;
+        return !Verdict.isOnCheck(board, side) && Verdict.isStale (board, side);
     }
 
     private void handlePieceClick(PieceOnBoard pob, ImageView view) {
         Side currentPlayable = playableSide.get();
 
         if (currentPlayable != null && pob.getSide() != currentPlayable) {
-            if (selectedPiece != null) {
+            if (selectedPiece != null)
                 tryMoveToLocation(pob.getLocation());
-            }
             return;
         }
         if (selectedPiece == pob) {
@@ -452,7 +392,6 @@ public class GamePane extends Pane {
         }
     }
 
-    // 存储禁手走步位置，用于点击时警告
     private final Set<Location> illegalMoveLocations = new HashSet<>();
 
     private void showLegalMoves(PieceOnBoard pob) {
@@ -476,10 +415,9 @@ public class GamePane extends Pane {
             indicator.setLayoutY(centerY);
 
             if (isSuicide) {
-                // 禁手走步 - 红色警告
                 indicator.getStyleClass().addAll("legal-move-indicator", "illegal-move-indicator");
-                indicator.setFill(Color.rgb(220, 53, 69, 0.5));
-                indicator.setStroke(Color.rgb(220, 53, 69, 0.9));
+                indicator.setFill(Color.RED);
+                indicator.setStroke(Color.BLACK);
                 indicator.setStrokeWidth(2);
                 illegalMoveLocations.add(to);
             } else {
@@ -487,15 +425,14 @@ public class GamePane extends Pane {
                 indicator.getStyleClass().add("legal-move-indicator");
                 if (isCapture) {
                     indicator.getStyleClass().add("capture-move");
-                    indicator.setFill(Color.rgb(255, 152, 0, 0.7)); // 橙色 - 吃子
+                    indicator.setFill(Color.ORANGE); // 橙色 - 吃子
                 } else {
                     indicator.getStyleClass().add("safe-move");
-                    indicator.setFill(Color.rgb(76, 175, 80, 0.7)); // 绿色 - 移动
+                    indicator.setFill(Color.GREEN); // 绿色 - 移动
                 }
                 indicator.setStroke(Color.WHITE);
                 indicator.setStrokeWidth(1.5);
             }
-
             getChildren().add(indicator);
         }
     }
@@ -527,9 +464,7 @@ public class GamePane extends Pane {
         if (selectedPiece == null)
             return;
         
-        // 检查是否是禁手位置
         if (illegalMoveLocations.contains(targetLoc)) {
-            // 弹出警告对话框
             showIllegalMoveWarning(targetLoc);
             return;
         }
@@ -605,11 +540,11 @@ public class GamePane extends Pane {
         transition.play();
     }
 
-    private void playKingFlashAnimation(ImageView kingView) {
+    private void playGeneralFlashAnimation(ImageView generalView) {
         Timeline flash = new Timeline(
-                new KeyFrame(Duration.ZERO, new KeyValue(kingView.opacityProperty(), 1.0)),
-                new KeyFrame(Duration.millis(200), new KeyValue(kingView.opacityProperty(), 0.3)),
-                new KeyFrame(Duration.millis(400), new KeyValue(kingView.opacityProperty(), 1.0)));
+                new KeyFrame(Duration.ZERO, new KeyValue(generalView.opacityProperty(), 1.0)),
+                new KeyFrame(Duration.millis(200), new KeyValue(generalView.opacityProperty(), 0.3)),
+                new KeyFrame(Duration.millis(400), new KeyValue(generalView.opacityProperty(), 1.0)));
         flash.setCycleCount(3);
         flash.play();
     }

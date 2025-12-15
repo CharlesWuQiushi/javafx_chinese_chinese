@@ -2,7 +2,7 @@ package core;
 
 import java.util.ArrayList;
 
-public class Chariot extends Piece {
+public final class Chariot extends Piece {
     private Chariot () {
         super('車', '俥', 'r', 'R', 2, true);
     }

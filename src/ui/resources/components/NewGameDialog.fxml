@@ -18,25 +18,25 @@
         <Insets top="14" right="30" bottom="14" left="30"/>
     </padding>
 
-    <Label text="新对局" styleClass="title-3"/>
+    <Label text="新建对局" styleClass="title-3"/>
 
     <HBox spacing="14" alignment="CENTER_LEFT">
-        <Label text="持方" styleClass="text-muted"/>
+    <Label text="执方" styleClass="text-muted"/>
         <RadioButton fx:id="rbRed" text="红方" toggleGroup="$sideGroup" />
         <RadioButton fx:id="rbBlack" text="黑方" toggleGroup="$sideGroup" />
     </HBox>
 
     <HBox spacing="14" alignment="CENTER_LEFT">
-        <Label text="先手" styleClass="text-muted"/>
+    <Label text="先手方" styleClass="text-muted"/>
         <RadioButton fx:id="rbRedFirst" text="红方先手" toggleGroup="$firstMoveGroup" />
         <RadioButton fx:id="rbBlackFirst" text="黑方先手" toggleGroup="$firstMoveGroup" />
     </HBox>
 
     <Separator/>
 
-    <Label text="初始局面 (FEN)" styleClass="text-muted"/>
+    <Label text="初始局面（FEN）" styleClass="text-muted"/>
     <Label fx:id="fenStatusLabel" text="" styleClass="text-muted"/>
-    <TextArea fx:id="fenTextArea" prefRowCount="4" wrapText="true" promptText="留空=默认开局；可粘贴 FEN 代码" />
+    <TextArea fx:id="fenTextArea" prefRowCount="4" wrapText="true" promptText="留空使用默认开局；可粘贴 FEN 代码" />
 
     <Separator/>
 
@@ -51,10 +51,10 @@
             <ColumnConstraints percentWidth="55" />
         </columnConstraints>
 
-        <Label text="每方用时(秒)" styleClass="text-muted" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
+    <Label text="每方用时（秒）" styleClass="text-muted" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
         <Spinner fx:id="durationPerSideSpinner" GridPane.rowIndex="0" GridPane.columnIndex="1" />
 
-        <Label text="每步用时(秒)" styleClass="text-muted" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
+    <Label text="每步用时（秒）" styleClass="text-muted" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
         <Spinner fx:id="durationPerMoveSpinner" GridPane.rowIndex="1" GridPane.columnIndex="1" />
     </GridPane>
 

@@ -2,7 +2,7 @@ package core;
 
 import java.util.ArrayList;
 
-public class General extends Piece {
+public final class General extends Piece {
 	private General() {
 		super('將', '帥', 'k', 'K', 1, true);
 	}

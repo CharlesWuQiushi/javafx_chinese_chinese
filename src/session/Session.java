@@ -42,7 +42,7 @@ public class Session {
 		this.blackPlayerID = blackPlayerID;
 		this.isRedFirst = isRedFirst;
 
-		initial_layout.fixSide (isRedFirst ? Side.RED : Side.BLACK);
+		initial_layout.fixSide(isRedFirst ? Side.RED : Side.BLACK);
 		this.movesHistory = new ArrayList<>();
 		this.boardHistory = new ArrayList<>();
 		this.boardHistory.add(initial_layout);
@@ -155,7 +155,7 @@ public class Session {
 			movesHistory.add(mot);
 			String layoutKey = fencode.toStringLayoutOnly();
 			int sameBoardCount = boardHistoryIndexMap
-				.compute(layoutKey, (k, v) -> v == null ? 1 : v + 1);
+					.compute(layoutKey, (k, v) -> v == null ? 1 : v + 1);
 			if (sameBoardCount >= 3)
 				mot.verdict = Verdict.THREEFOLD_REPETITION;
 			return mot;

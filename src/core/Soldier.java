@@ -2,7 +2,7 @@ package core;
 
 import java.util.ArrayList;
 
-public class Soldier extends Piece {
+public final class Soldier extends Piece {
 	private Soldier () {
 		super('卒', '兵', 'p', 'P', 5, true);
     }

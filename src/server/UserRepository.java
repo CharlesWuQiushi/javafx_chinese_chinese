@@ -71,9 +71,6 @@ public class UserRepository {
     }
 
     public static void removeUser (UUID userId) throws SQLException {
-        // To avoid foreign key constraint violations, nullify references in other tables
-        // (sessions.red_player_id, sessions.black_player_id, actions.player_id)
-        // before deleting the user. Do this in a transaction so it's atomic.
         try (Connection conn = DatabaseManager.getConnection()) {
             boolean origAuto = conn.getAutoCommit();
             try {

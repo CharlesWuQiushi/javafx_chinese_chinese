@@ -9,6 +9,6 @@ public class MoveOnBoard extends Move {
 		final Board board = pob.board;
 		boardCode = board.code;
 		verdict = Verdict.evaluate(board, this);
-		// TODO: 长打的判定。session层面？
+		// HALF FINISHED TODO：长打的判定。session层面？
 	}
 }

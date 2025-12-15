@@ -14,49 +14,26 @@ import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
 
-/**
- * 统一的棋盘面板组件，支持多种显示模式。
- * 
- * 包含：状态栏、棋盘、操作按钮、玩家信息面板、历史走步列表。
- * 可用于对局页面和大厅预览。
- */
 public class ChessBoardPanel extends HBox {
 
-    // ==================== 显示模式 ====================
-
     public enum DisplayMode {
-        /** 预览模式：仅显示棋盘和玩家名，隐藏操作按钮 */
         PREVIEW,
-        /** 回放模式：显示上一步/下一步导航按钮，不可走棋 */
         REPLAY,
-        /** 对局模式：显示悔棋/求和/认输按钮，可走棋 */
         INTERACTIVE
     }
 
-    // ==================== 核心组件 ====================
-
     private final GamePane gamePane;
     private final AspectRatioPane boardWrapper;
-
-    // 左侧区域
     private final VBox leftPane;
     private final Label statusBanner;
     private final StackPane boardContainer;
     private final HBox toolButtonsContainer;
-
-    // 操作按钮 - 对局模式
     private final Button undoButton;
     private final Button drawButton;
     private final Button resignButton;
-
-    // 操作按钮 - 回放模式
     private final Button prevButton;
     private final Button nextButton;
-
-    // 主按钮（可自定义文本和行为）
     private final Button primaryButton;
-
-    // 右侧区域
     private final VBox rightPane;
     private final VBox blackPlayerPanel;
     private final Label blackPlayerName;
@@ -64,8 +41,6 @@ public class ChessBoardPanel extends HBox {
     private final VBox redPlayerPanel;
     private final Label redPlayerName;
     private final Label redPlayerStatus;
-
-    // 历史记录
     private final VBox historyContainer;
     private final Label historyTitle;
     private final HBox historyHeader;
@@ -76,18 +51,13 @@ public class ChessBoardPanel extends HBox {
     private final VBox historyRows;
     private final List<Button> moveButtonList = new ArrayList<>();
 
-    // ==================== 状态 ====================
-
     private final ObjectProperty<DisplayMode> mode = new SimpleObjectProperty<>(DisplayMode.PREVIEW);
     private Session session;
     private Board board;
     private int currentViewingStep = -1;
     private UUID localPlayerID;
 
-    // 历史 FEN 列表（用于回放）
     private final List<String> historyFenList = new ArrayList<>();
-
-    // ==================== 回调 ====================
 
     private Consumer<MoveOnBoard> onMoveRequest;
     private Runnable onUndoRequest;
@@ -96,23 +66,18 @@ public class ChessBoardPanel extends HBox {
     private Runnable onPrimaryAction;
     private Consumer<Integer> onHistoryStepSelected;
 
-    // ==================== 构造函数 ====================
-
     public ChessBoardPanel() {
         getStyleClass().add("chess-board-panel");
         setSpacing(20);
         setPadding(new Insets(20));
 
-        // ===== 左侧：棋盘 + 状态 + 按钮 =====
         leftPane = new VBox(15);
         leftPane.setAlignment(Pos.CENTER);
         HBox.setHgrow(leftPane, Priority.ALWAYS);
 
-        // 状态横幅
         statusBanner = new Label("对局进行中");
         statusBanner.getStyleClass().addAll("status-banner", "title-2");
 
-        // 棋盘容器
         boardContainer = new StackPane();
         boardContainer.getStyleClass().add("board-container");
         VBox.setVgrow(boardContainer, Priority.ALWAYS);
@@ -127,12 +92,10 @@ public class ChessBoardPanel extends HBox {
                 onMoveRequest.accept(move);
         });
 
-        // 工具按钮容器
         toolButtonsContainer = new HBox(15);
         toolButtonsContainer.setAlignment(Pos.CENTER);
         toolButtonsContainer.getStyleClass().add("tool-buttons");
 
-        // 对局模式按钮
         undoButton = new Button("悔棋");
         undoButton.getStyleClass().add("tool-button");
         undoButton.setOnAction(e -> {
@@ -154,7 +117,6 @@ public class ChessBoardPanel extends HBox {
                 onResignRequest.run();
         });
 
-        // 回放模式按钮
         prevButton = new Button("◀ 上一步");
         prevButton.getStyleClass().add("tool-button");
         prevButton.setOnAction(e -> navigateHistory(-1));
@@ -163,7 +125,6 @@ public class ChessBoardPanel extends HBox {
         nextButton.getStyleClass().add("tool-button");
         nextButton.setOnAction(e -> navigateHistory(1));
 
-        // 主按钮
         primaryButton = new Button("返回大厅");
         primaryButton.getStyleClass().add("back-button");
         primaryButton.setOnAction(e -> {
@@ -173,14 +134,12 @@ public class ChessBoardPanel extends HBox {
 
         leftPane.getChildren().addAll(statusBanner, boardContainer, toolButtonsContainer);
 
-        // ===== 右侧：玩家面板 + 历史 =====
         rightPane = new VBox(15);
         rightPane.getStyleClass().add("right-panel");
         rightPane.setPrefWidth(320);
         rightPane.setMinWidth(320);
         rightPane.setMaxWidth(320);
 
-        // 黑方玩家面板
         blackPlayerPanel = new VBox(8);
         blackPlayerPanel.getStyleClass().addAll("player-panel", "black-player-panel");
         blackPlayerPanel.setPadding(new Insets(15));
@@ -193,7 +152,6 @@ public class ChessBoardPanel extends HBox {
         blackPlayerStatus.getStyleClass().add("player-status");
         blackPlayerPanel.getChildren().addAll(blackSideLabel, blackPlayerName, blackPlayerStatus);
 
-        // 历史容器
         historyContainer = new VBox(10);
         historyContainer.getStyleClass().add("history-container");
         VBox.setVgrow(historyContainer, Priority.ALWAYS);
@@ -226,7 +184,6 @@ public class ChessBoardPanel extends HBox {
 
         historyContainer.getChildren().addAll(historyTitle, historyHeader, historyScrollPane);
 
-        // 红方玩家面板
         redPlayerPanel = new VBox(8);
         redPlayerPanel.getStyleClass().addAll("player-panel", "red-player-panel");
         redPlayerPanel.setPadding(new Insets(15));
@@ -242,12 +199,8 @@ public class ChessBoardPanel extends HBox {
         rightPane.getChildren().addAll(blackPlayerPanel, historyContainer, redPlayerPanel);
 
         getChildren().addAll(leftPane, rightPane);
-
-        // 初始化模式
         setMode(DisplayMode.PREVIEW);
     }
-
-    // ==================== 模式切换 ====================
 
     public DisplayMode getMode() {
         return mode.get();
@@ -268,28 +221,23 @@ public class ChessBoardPanel extends HBox {
 
         switch (currentMode) {
             case PREVIEW -> {
-                // 预览模式：隐藏操作按钮，只显示主按钮
                 toolButtonsContainer.getChildren().add(primaryButton);
                 statusBanner.setText("棋局预览");
                 gamePane.setInteractive(false);
             }
             case REPLAY -> {
-                // 回放模式：显示上一步/下一步按钮
                 toolButtonsContainer.getChildren().addAll(prevButton, nextButton, primaryButton);
                 statusBanner.setText("历史回放");
                 gamePane.setInteractive(false);
                 updateNavigationButtons();
             }
             case INTERACTIVE -> {
-                // 对局模式：显示悔棋/求和/认输按钮
                 toolButtonsContainer.getChildren().addAll(undoButton, drawButton, resignButton, primaryButton);
                 updateStatusBanner();
                 updateInteractiveState();
             }
         }
     }
-
-    // ==================== 棋盘操作 ====================
 
     public void setBoard(Board board) {
         this.board = board;
@@ -323,8 +271,6 @@ public class ChessBoardPanel extends HBox {
         return gamePane;
     }
 
-    // ==================== 玩家信息 ====================
-
     public void setRedPlayerName(String name) {
         redPlayerName.setText(name != null && !name.isEmpty() ? name : "等待玩家...");
     }
@@ -345,6 +291,7 @@ public class ChessBoardPanel extends HBox {
         this.localPlayerID = id;
     }
 
+    // 正在对局的时候高亮名牌
     public void highlightCurrentPlayer(UUID redPlayerId, UUID blackPlayerId) {
         if (localPlayerID == null)
             return;
@@ -363,7 +310,7 @@ public class ChessBoardPanel extends HBox {
             blackPlayerPanel.getStyleClass().add("current-player");
     }
 
-    // ==================== 状态更新 ====================
+    /* Status Listener */
 
     public void updateStatusBanner() {
         if (session == null && board == null) {
@@ -379,9 +326,9 @@ public class ChessBoardPanel extends HBox {
             statusBanner.setText(sideName + "被将死");
         } else if (gamePane.isStalemate(currentSide)) {
             statusBanner.setText(sideName + "被困毙");
-        } else if (gamePane.isKingInCheck(currentSide)) {
+        } else if (gamePane.isOnCheck(currentSide)) {
             statusBanner.setText(sideName + "应将");
-        } else if (gamePane.isKingInCheck(currentSide.opposite())) {
+        } else if (gamePane.isOnCheck(currentSide.opposite())) {
             statusBanner.setText((currentSide == Side.RED ? "黑方" : "红方") + "将军");
         } else {
             statusBanner.setText(sideName + "走棋");
@@ -424,8 +371,6 @@ public class ChessBoardPanel extends HBox {
         }
     }
 
-    // ==================== 历史记录 ====================
-
     public void refreshHistoryFromSession() {
         if (session == null)
             return;
@@ -440,7 +385,6 @@ public class ChessBoardPanel extends HBox {
     }
 
     public void refreshHistoryFromMoves(List<MoveOnBoardNotated> moves) {
-        // 从 session 获取 isRedFirst，如果没有 session 则默认红方先手
         boolean isRedFirst = session != null ? session.isRedFirst() : true;
         refreshHistoryFromMoves(moves, isRedFirst);
     }
@@ -451,7 +395,7 @@ public class ChessBoardPanel extends HBox {
 
         historyHeaderLeftHeader.setText(session == null || session.isRedFirst() ? "红方" : "黑方");
         historyHeaderRightHeader.setText(session == null || session.isRedFirst() ? "黑方" : "红方");
-        
+
         if (moves == null || moves.isEmpty()) {
             currentViewingStep = -1;
             return;
@@ -467,7 +411,6 @@ public class ChessBoardPanel extends HBox {
             updateMoveButtonSelection(currentViewingStep);
         }
 
-        // 滚动到底部
         Platform.runLater(() -> historyScrollPane.setVvalue(1.0));
 
         updateTurnHighlight();
@@ -483,9 +426,6 @@ public class ChessBoardPanel extends HBox {
         roundLabel.setMinWidth(30);
         row.getChildren().add(roundLabel);
 
-        // 根据 isRedFirst 决定左右位置
-        // 红方先手：左边是偶数索引（红），右边是奇数索引（黑）
-        // 黑方先手：左边是偶数索引（黑），右边是奇数索引（红）
         int firstIndex = round * 2;
         if (firstIndex < moves.size()) {
             Button firstBtn = createMoveButton(moves.get(firstIndex), firstIndex, isRedFirst);
@@ -516,9 +456,7 @@ public class ChessBoardPanel extends HBox {
     }
 
     private void jumpToHistoryStep(int stepIndex) {
-        // 在回放模式下，即使没有 session 也要支持跳转
         if (mode.get() == DisplayMode.REPLAY) {
-            // 历史回放模式：通知外部控制器处理
             currentViewingStep = stepIndex;
             updateMoveButtonSelection(stepIndex);
 
@@ -528,7 +466,6 @@ public class ChessBoardPanel extends HBox {
             return;
         }
 
-        // 交互模式/预览模式：需要 session
         if (session == null)
             return;
 
@@ -538,7 +475,6 @@ public class ChessBoardPanel extends HBox {
 
         currentViewingStep = stepIndex;
 
-        // 获取对应步骤的棋盘状态
         List<FENCode> boardHistory = session.getBoardHistory();
         if (stepIndex + 1 < boardHistory.size()) {
             FENCode fen = boardHistory.get(stepIndex + 1);
@@ -548,7 +484,6 @@ public class ChessBoardPanel extends HBox {
 
         updateMoveButtonSelection(stepIndex);
 
-        // 如果是最后一步，恢复交互状态
         if (stepIndex == moves.size() - 1 && mode.get() == DisplayMode.INTERACTIVE) {
             gamePane.setBoard(session.getBoard());
             updateInteractiveState();
@@ -570,8 +505,6 @@ public class ChessBoardPanel extends HBox {
             }
         }
     }
-
-    // ==================== 回放导航 ====================
 
     public void setHistoryFenList(List<String> fenList) {
         historyFenList.clear();
@@ -605,8 +538,6 @@ public class ChessBoardPanel extends HBox {
         nextButton.setDisable(historyFenList.isEmpty() || currentViewingStep >= historyFenList.size() - 1);
     }
 
-    // ==================== 主按钮配置 ====================
-
     public void setPrimaryButtonText(String text) {
         primaryButton.setText(text);
     }
@@ -615,8 +546,6 @@ public class ChessBoardPanel extends HBox {
         primaryButton.setVisible(visible);
         primaryButton.setManaged(visible);
     }
-
-    // ==================== 回调设置 ====================
 
     public void setOnMoveRequest(Consumer<MoveOnBoard> callback) {
         this.onMoveRequest = callback;
@@ -642,7 +571,6 @@ public class ChessBoardPanel extends HBox {
         this.onHistoryStepSelected = callback;
     }
 
-    // ==================== 显示/隐藏控制 ====================
 
     public void setRightPanelVisible(boolean visible) {
         rightPane.setVisible(visible);
@@ -659,7 +587,7 @@ public class ChessBoardPanel extends HBox {
         toolButtonsContainer.setManaged(visible);
     }
 
-    // ==================== 辅助方法 ====================
+    /* Helpers */
 
     private Side getSideToMoveFromBoard() {
         if (board == null)
@@ -672,8 +600,6 @@ public class ChessBoardPanel extends HBox {
         return Side.RED;
     }
 
-    // ==================== 样式访问 ====================
-
     public Label getStatusBanner() {
         return statusBanner;
     }
@@ -685,8 +611,6 @@ public class ChessBoardPanel extends HBox {
     public VBox getBlackPlayerPanel() {
         return blackPlayerPanel;
     }
-
-    // ==================== 按钮控制 ====================
 
     public void disableAllButtons() {
         undoButton.setDisable(true);

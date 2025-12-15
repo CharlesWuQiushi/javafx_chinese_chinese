@@ -11,14 +11,12 @@
             fx:id="root"
             styleClass="game-pane">
 
-    <!-- 中央：棋盘预览 + 操作按钮 -->
     <center>
         <VBox spacing="12" alignment="TOP_CENTER">
             <padding>
                 <Insets top="10" right="10" bottom="10" left="10"/>
             </padding>
 
-            <!-- 预览区：固定 600x700 尺寸 -->
             <StackPane fx:id="boardCanvas" 
                        prefWidth="600" prefHeight="700"
                        minWidth="600" minHeight="700"
@@ -29,7 +27,6 @@
                            preserveRatio="false"/>
             </StackPane>
 
-            <!-- 操作按钮区 -->
             <HBox spacing="10" alignment="CENTER">
                 <Button fx:id="btnUndo" text="悔棋" styleClass="tool-button"/>
                 <Button fx:id="btnDraw" text="求和" styleClass="tool-button"/>
@@ -40,14 +37,12 @@
         </VBox>
     </center>
 
-    <!-- 右侧：玩家信息 + 走步历史 -->
     <right>
         <VBox spacing="10" prefWidth="280" styleClass="history-container">
             <padding>
                 <Insets top="16" right="16" bottom="16" left="16"/>
             </padding>
 
-            <!-- 黑方玩家信息（顶部） -->
             <VBox spacing="4" styleClass="player-panel, black-player-panel">
                 <padding>
                     <Insets top="6" right="10" bottom="6" left="10"/>
@@ -62,7 +57,6 @@
 
             <Separator/>
 
-            <!-- 走步历史（中间，占据剩余空间） -->
             <VBox spacing="6" VBox.vgrow="ALWAYS">
                 <Label text="走棋历史" styleClass="history-title"/>
                 <ListView fx:id="historyList" VBox.vgrow="ALWAYS" styleClass="history-list"/>
@@ -70,7 +64,6 @@
 
             <Separator/>
 
-            <!-- 红方玩家信息（底部） -->
             <VBox spacing="4" styleClass="player-panel, red-player-panel">
                 <padding>
                     <Insets top="6" right="10" bottom="6" left="10"/>
@@ -83,7 +76,6 @@
                 </HBox>
             </VBox>
 
-            <!-- 调试信息（可隐藏） -->
             <TitledPane text="调试信息" expanded="false" styleClass="debug-pane">
                 <VBox spacing="6">
                     <HBox spacing="10" alignment="CENTER_LEFT">

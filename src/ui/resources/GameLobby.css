@@ -1,9 +1,3 @@
-/*
- * GameLobby：完全重构后的大厅页样式。
- * 目标：只做布局/容器补充；控件皮肤与排版主要依赖 atlanta-nord-light.css。
- */
-
-/* 导入棋盘样式以统一风格 */
 @import url("chessboard.css");
 
 .lobby-root {

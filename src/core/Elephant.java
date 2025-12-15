@@ -2,7 +2,7 @@ package core;
 
 import java.util.ArrayList;
 
-public class Elephant extends Piece {
+public final class Elephant extends Piece {
 
     private Elephant() {
 		super('象', '相', 'e', 'E', 2, false);

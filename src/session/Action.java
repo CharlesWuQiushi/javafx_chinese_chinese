@@ -2,9 +2,11 @@ package session;
 
 import java.util.UUID;
 
-public abstract class Action {
+public sealed abstract class Action
+		permits DoDrawReply, DoDrawRequest, DoMove, DoResign, DoUndo {
 	protected UUID playerID;
-	Action (UUID playerID) {
+
+	Action(UUID playerID) {
 		this.playerID = playerID;
 	}
 

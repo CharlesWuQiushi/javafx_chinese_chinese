@@ -1,15 +1,9 @@
-/*
- * ModernDialog 样式表
- * 与 AtlantaFX Nord Light 主题保持一致
- */
-
 .modern-dialog {
     -fx-background-color: -color-bg-default;
     -fx-border-color: -color-border-default;
     -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.25), 24, 0, 0, 8);
 }
 
-/* ========== 图标样式 ========== */
 
 .dialog-icon {
     -fx-font-size: 28px;
@@ -19,43 +13,35 @@
     -fx-alignment: center;
 }
 
-/* 信息类型 - 蓝色 */
 .dialog-info .dialog-icon {
     -fx-text-fill: -color-accent-emphasis;
 }
 
-/* 成功类型 - 绿色 */
 .dialog-success .dialog-icon {
     -fx-text-fill: -color-success-emphasis;
 }
 
-/* 警告类型 - 黄色/橙色 */
 .dialog-warning .dialog-icon {
     -fx-text-fill: -color-warning-emphasis;
 }
 
-/* 错误类型 - 红色 */
 .dialog-error .dialog-icon {
     -fx-text-fill: -color-danger-emphasis;
 }
 
-/* 确认类型 - 蓝色 */
 .dialog-confirm .dialog-icon {
     -fx-text-fill: -color-accent-emphasis;
 }
 
-/* ========== 标题样式 ========== */
 
 .modern-dialog .title-3 {
     -fx-text-fill: -color-fg-default;
 }
 
-/* 错误类型标题变红 */
 .dialog-error .title-3 {
     -fx-text-fill: -color-danger-emphasis;
 }
 
-/* ========== 消息样式 ========== */
 
 .modern-dialog .text {
     -fx-text-fill: -color-fg-muted;
@@ -66,7 +52,6 @@
     -fx-font-size: 18px;
 }
 
-/* ========== 按钮样式 ========== */
 
 .modern-dialog .button-outlined {
     -fx-background-color: transparent;
@@ -90,7 +75,6 @@
     -fx-background-color: -color-accent-muted;
 }
 
-/* 错误对话框的确认按钮 */
 .dialog-error .accent {
     -fx-background-color: -color-danger-emphasis;
 }
@@ -98,8 +82,6 @@
 .dialog-error .accent:hover {
     -fx-background-color: -color-danger-muted;
 }
-
-/* ========== 内容区 ========== */
 
 .modern-dialog .content-area {
     -fx-padding: 8 0 0 0;

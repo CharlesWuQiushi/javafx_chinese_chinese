@@ -6,20 +6,10 @@ import javafx.scene.Node;
 import javafx.scene.layout.Region;
 import javafx.beans.DefaultProperty;
 
-/**
- * 一个“硬性比例”容器：始终把唯一子节点布局在给定宽:高比例的矩形内。
- *
- * 行为：
- * - 可用空间为 (width, height)
- * - 计算最大内接矩形，使其满足 ratio = w/h
- * - 子节点被 resizeRelocate 到该矩形，且居中
- *
- * 说明：用于棋盘预览区，确保 9:10 不会被 VBox/BorderPane 撑变形。
- */
 @DefaultProperty("children")
 public class AspectRatioPane extends Region {
 
-    private double ratio = 0.9; // width / height, 默认 9:10 (棋盘比例)
+    private double ratio = 0.9; // width / height, 默认 9:10
 
     public AspectRatioPane() {
         this(0.9);
@@ -27,7 +17,7 @@ public class AspectRatioPane extends Region {
 
     public AspectRatioPane(double ratio) {
         setRatio(ratio);
-        // 尺寸变化时重布局
+        // 监听窗口尺寸
         InvalidationListener l = obs -> requestLayout();
         widthProperty().addListener(l);
         heightProperty().addListener(l);
@@ -55,6 +45,7 @@ public class AspectRatioPane extends Region {
 
     @Override
     protected void layoutChildren() {
+        // 撑满裁剪。
         if (getChildren().isEmpty()) return;
 
         Node child = getChildren().getFirst();
@@ -62,7 +53,6 @@ public class AspectRatioPane extends Region {
         double h = getHeight();
         if (w <= 0 || h <= 0) return;
 
-        // 最大内接矩形：先按宽算高，不够再按高算宽
         double targetW = w;
         double targetH = targetW / ratio;
         if (targetH > h) {
@@ -78,7 +68,6 @@ public class AspectRatioPane extends Region {
 
     @Override
     protected double computePrefWidth(double height) {
-        // 给一个合理默认值
         return 900;
     }
 

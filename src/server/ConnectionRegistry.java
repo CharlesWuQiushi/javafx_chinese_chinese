@@ -19,18 +19,17 @@ public class ConnectionRegistry {
     public static void registerUser(UUID userId, Channel channel) {
         Channel oldChannel = userChannels.put(userId, channel);
         channelUsers.put(channel, userId);
-        if (oldChannel != null && oldChannel != channel && oldChannel.isActive()) {
-            sendMessage(oldChannel, "{\"type\": \"KICKED\", \"reason\": \"logged in from another location\"}");
-            channelUsers.remove(oldChannel);
-            UUID sessionId = channelSessions.remove(oldChannel);
-            if (sessionId != null) {
-                ChannelGroup group = sessionChannels.get(sessionId);
-                if (group != null) {
-                    group.remove(oldChannel);
-                }
+        if (!(oldChannel != null && oldChannel != channel && oldChannel.isActive())) return;
+        sendMessage(oldChannel, "{\"type\": \"KICKED\", \"reason\": \"logged in from another location\"}");
+        channelUsers.remove(oldChannel);
+        UUID sessionId = channelSessions.remove(oldChannel);
+        if (sessionId != null) {
+            ChannelGroup group = sessionChannels.get(sessionId);
+            if (group != null) {
+                group.remove(oldChannel);
             }
-            oldChannel.close();
         }
+        oldChannel.close();
     }
 
     public static UUID unregisterUser(Channel channel) {
@@ -99,7 +98,6 @@ public class ConnectionRegistry {
         return channel != null && channel.isActive();
     }
 
-    /** 清理指定 session 的 channel group */
     public static void clearSession(UUID sessionId) {
         ChannelGroup group = sessionChannels.remove(sessionId);
         if (group != null) {

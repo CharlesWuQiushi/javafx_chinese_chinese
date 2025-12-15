@@ -24,12 +24,12 @@ public class Main extends Application {
 
     private static final String GLOBAL_THEME_CSS = "/ui/resources/atlanta-nord-light.css";
     private static final String[] BACKGROUND_IMAGES = {
-        "/ui/resources/img/BG1.jpg",
-        "/ui/resources/img/BG2.jpg",
-        "/ui/resources/img/BG3.jpg"
+            "/ui/resources/img/BG1.jpg",
+            "/ui/resources/img/BG2.jpg",
+            "/ui/resources/img/BG3.jpg"
     };
-    
-    // 启动时随机选择的背景图片
+
+    // 启动时随机选择背景图片
     private static Image backgroundImage;
 
     public enum AppScene {
@@ -58,16 +58,11 @@ public class Main extends Application {
         primaryStage = stage;
         httpsClient = new HttpsClient(ServerConfig.getHost(), ServerConfig.getHttpsPort());
         primaryStage.setOnCloseRequest(event -> shutdownClients());
-        
         // 随机选择背景图片
         loadRandomBackground();
-        
         switchTo(AppScene.WELCOME);
     }
 
-    /**
-     * 随机加载一张背景图片
-     */
     private static void loadRandomBackground() {
         Random random = new Random();
         int index = random.nextInt(BACKGROUND_IMAGES.length);
@@ -79,38 +74,34 @@ public class Main extends Application {
         }
     }
 
-    /**
-     * 创建带背景的 ImageView，自动调整大小并居中裁剪
-     */
     private static ImageView createBackgroundImageView(double width, double height) {
-        if (backgroundImage == null) return null;
-        
+        if (backgroundImage == null)
+            return null;
+
         ImageView bgView = new ImageView(backgroundImage);
         bgView.setPreserveRatio(true);
         bgView.setSmooth(true);
-        
+
         // 初始调整
         adjustBackgroundSize(bgView, width, height);
-        
+
         return bgView;
     }
 
-    /**
-     * 调整背景图片大小：覆盖整个区域，居中裁剪
-     */
     private static void adjustBackgroundSize(ImageView bgView, double containerWidth, double containerHeight) {
-        if (bgView == null || backgroundImage == null) return;
-        
+        if (bgView == null || backgroundImage == null)
+            return;
+
         double imgWidth = backgroundImage.getWidth();
         double imgHeight = backgroundImage.getHeight();
-        
-        if (imgWidth <= 0 || imgHeight <= 0) return;
-        
-        // 计算缩放比例：取较大的比例以覆盖整个区域
+
+        if (imgWidth <= 0 || imgHeight <= 0)
+            return;
+
         double scaleX = containerWidth / imgWidth;
         double scaleY = containerHeight / imgHeight;
         double scale = Math.max(scaleX, scaleY);
-        
+
         bgView.setFitWidth(imgWidth * scale);
         bgView.setFitHeight(imgHeight * scale);
     }
@@ -129,20 +120,17 @@ public class Main extends Application {
             FXMLLoader loader = new FXMLLoader(Main.class.getResource(scene.fxmlPath));
             Parent root = loader.load();
 
-            // 创建根容器，背景在底层，内容在上层
             StackPane rootWithBackground = new StackPane();
             rootWithBackground.setAlignment(Pos.CENTER);
-            
-            // 添加背景 ImageView
+
             ImageView bgView = createBackgroundImageView(1000, 650);
             if (bgView != null) {
                 rootWithBackground.getChildren().add(bgView);
             }
-            
-            // 添加内容层：使用内联样式确保覆盖页面 CSS（保证半透明覆盖层可见）
+
             root.setStyle("-fx-background-color: rgba(250, 250, 252, 0.5);");
             rootWithBackground.getChildren().add(root);
-            
+
             Scene fxScene = new Scene(rootWithBackground, 1000, 650);
 
             URL globalCss = Main.class.getResource(GLOBAL_THEME_CSS);
@@ -157,7 +145,6 @@ public class Main extends Application {
                 }
             }
 
-            // 监听窗口大小变化，调整背景
             if (bgView != null) {
                 final ImageView finalBgView = bgView;
                 ChangeListener<Number> sizeListener = (obs, oldVal, newVal) -> {
@@ -176,8 +163,6 @@ public class Main extends Application {
             ModernDialog.showError(primaryStage, "页面加载失败", e.getMessage());
         }
     }
-
-    // ==================== Getter/Setter ====================
 
     public static Stage getPrimaryStage() {
         return primaryStage;

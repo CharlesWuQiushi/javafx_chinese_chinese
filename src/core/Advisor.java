@@ -2,7 +2,7 @@ package core;
 
 import java.util.ArrayList;
 
-public class Advisor extends Piece {
+public final class Advisor extends Piece {
     private Advisor() {
         super('士', '仕', 'a', 'A', 2, false);
     }

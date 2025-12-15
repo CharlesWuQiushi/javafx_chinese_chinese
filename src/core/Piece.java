@@ -3,7 +3,8 @@ package core;
 import java.util.ArrayList;
 import java.util.Objects;
 
-public abstract class Piece {
+public sealed abstract class Piece
+    permits General, Advisor, Elephant, Horse, Chariot, Cannon, Soldier {
     protected char symbolRed, symbolBlack, engSymbolRed, engSymbolBlack;
     public static final int TOTAL_TYPE_COUNT = 7;
     public final int COUNT_PER_SIDE;

@@ -4,71 +4,58 @@
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
 
-<!-- 
-  游戏大厅 v2 - 使用统一的 ChessBoardPanel 组件
-  ChessBoardPanel 会在控制器中动态创建并添加到 leftPane
--->
 <HBox xmlns="http://javafx.com/javafx/25"
     xmlns:fx="http://javafx.com/fxml/1"
     fx:controller="ui.GameLobbyController2"
     styleClass="lobby-root"
     spacing="0">
 
-    <!-- 左侧：棋局区域（ChessBoardPanel 动态添加） -->
     <VBox fx:id="leftPane" spacing="10" HBox.hgrow="ALWAYS" styleClass="lobby-left">
         <padding>
             <Insets top="14" right="14" bottom="14" left="14" />
         </padding>
     </VBox>
 
-    <!-- 右侧：对局列表（35%） -->
     <VBox fx:id="rightPane" minWidth="320" prefWidth="380" maxWidth="450" spacing="12"
         styleClass="lobby-right">
         <padding>
             <Insets top="14" right="14" bottom="14" left="14" />
         </padding>
 
-        <!-- 右上角：用户菜单 -->
         <HBox alignment="CENTER_RIGHT">
             <MenuButton fx:id="userMenu" text="未登录">
                 <items>
-                    <MenuItem fx:id="menuLogout" text="退出登录" onAction="#onLogout" />
+                    <MenuItem fx:id="menuLogout" text="注销" onAction="#onLogout" />
                 </items>
             </MenuButton>
         </HBox>
 
-        <!-- 切换：历史对局 / 新对局 -->
         <HBox spacing="8" alignment="CENTER_LEFT">
-            <ToggleButton fx:id="tabHistory" text="历史对局" onAction="#onTabChanged" />
-            <ToggleButton fx:id="tabNewGame" text="新对局" onAction="#onTabChanged" />
+            <ToggleButton fx:id="tabHistory" text="对局记录" onAction="#onTabChanged" />
+            <ToggleButton fx:id="tabNewGame" text="活跃对局" onAction="#onTabChanged" />
         </HBox>
 
         <Separator />
 
-        <!-- 历史对局：搜索 -->
         <VBox fx:id="historyTools" spacing="8" visible="true" managed="true">
-            <Label text="搜索对手" styleClass="text-muted" />
-            <TextField fx:id="historySearchUser" promptText="输入对手用户名" onAction="#onHistorySearch" />
+            <Label text="对手筛选" styleClass="text-muted" />
+            <TextField fx:id="historySearchUser" promptText="输入对手用户名并回车搜索" onAction="#onHistorySearch" />
         </VBox>
 
-        <!-- 新对局：创建/邀请 -->
         <VBox fx:id="newGameTools" spacing="8" visible="false" managed="false">
-            <Button fx:id="btnCreateNewGame" text="+ 新对局" onAction="#onCreateNewGame" />
-            <Label text="邀请对手……" styleClass="text-muted" />
+            <Button fx:id="btnCreateNewGame" text="+ 新建对局" onAction="#onCreateNewGame" />
+            <Label text="邀请对手（可选）" styleClass="text-muted" />
             <TextField fx:id="inviteUsernameField" promptText="对手用户名" />
         </VBox>
 
-        <!-- 卡片列表 -->
         <ScrollPane fx:id="listScroll" fitToWidth="true" VBox.vgrow="ALWAYS">
             <VBox fx:id="sessionCardList" spacing="10" />
         </ScrollPane>
 
-        <!-- 空状态 -->
         <VBox fx:id="emptyState" alignment="CENTER" spacing="8" visible="false" managed="false">
             <Label fx:id="emptyStateText" text="暂无内容" styleClass="text-muted" />
         </VBox>
 
-        <!-- 分页（仅历史模式显示） -->
         <HBox fx:id="paginationBar" alignment="CENTER" spacing="8" visible="true" managed="true">
             <Label fx:id="paginationLabel" text="" styleClass="text-muted" />
             <Region HBox.hgrow="ALWAYS" />

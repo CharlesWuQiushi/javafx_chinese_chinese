@@ -87,10 +87,9 @@ public class MoveOnBoardNotated extends MoveOnBoard {
 			indexOnFile = countOnFile - indexOnFile + 1;
 
 		LocationOnSide locOnSide = new LocationOnSide(pob);
-		if (countOnFile == 1) {
+		if (countOnFile == 1)
 			return String.format("%c%c", symbol,
 				isChn ? locOnSide.chineseFileChar() : locOnSide.arabicFileChar());
-		}
 
 		String posName = getSoldierPositionName(countOnFile, indexOnFile, isChn);
 		if (isChn) {

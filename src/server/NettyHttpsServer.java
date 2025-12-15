@@ -30,11 +30,6 @@ public class NettyHttpsServer {
             return;
         }
 
-        SslContext sslCtx = null;
-        if (!ServerConfig.USE_PLAINTEXT) {
-            SelfSignedCertificate ssc = new SelfSignedCertificate();
-            sslCtx = SslContextBuilder.forServer(ssc.certificate(), ssc.privateKey()).build();
-        }
         bossGroup = new NioEventLoopGroup(1);
         workerGroup = new NioEventLoopGroup();
 
@@ -46,9 +41,6 @@ public class NettyHttpsServer {
                     @Override
                     protected void initChannel(SocketChannel ch) {
                         ChannelPipeline p = ch.pipeline();
-                        if (sslCtx != null) {
-                            p.addLast(sslCtx.newHandler(ch.alloc()));
-                        }
                         p.addLast(new HttpServerCodec());
                         p.addLast(new HttpObjectAggregator(65536));
                         p.addLast(new HttpRequestHandler());
@@ -58,7 +50,7 @@ public class NettyHttpsServer {
                 .childOption(ChannelOption.SO_KEEPALIVE, true);
 
             ChannelFuture f = b.bind(port).sync();
-            String scheme = ServerConfig.USE_PLAINTEXT ? "http" : "https";
+            String scheme = "http";
             System.out.println("[HTTPS] " + scheme.toUpperCase() + " Server started on port " + port);
             System.out.println("[HTTPS] Endpoints:");
             System.out.println("[HTTPS]   POST " + scheme + "://localhost:" + port + "/register");

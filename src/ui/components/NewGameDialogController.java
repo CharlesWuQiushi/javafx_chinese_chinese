@@ -4,14 +4,9 @@ import core.FENCode;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
 
-/**
- * “+新对局”弹窗：仅负责收集参数并做轻量校验。
- */
 public class NewGameDialogController {
 
-    @FunctionalInterface
     public interface ValidFenListener {
-        /** @param fen 为空表示使用默认开局 */
         void onValidFen(String fen);
     }
 
@@ -67,9 +62,7 @@ public class NewGameDialogController {
         if (fenStatusLabel == null) return;
         String fen = fenTextArea != null ? fenTextArea.getText() : "";
         if (fen == null || fen.isBlank()) {
-            fenStatusLabel.setText("FEN: (空) 将使用默认开局");
-
-            // 空视为合法：用 null 表示“默认开局”
+            fenStatusLabel.setText("FEN:（空）将使用默认开局");
             if (onValidFenChanged != null) onValidFenChanged.onValidFen(null);
             return;
         }
@@ -83,12 +76,8 @@ public class NewGameDialogController {
         }
     }
 
-    /**
-     * 设置监听器：当且仅当 FEN 合法（或为空表示默认开局）时回调。
-     */
     public void setOnValidFenChanged(ValidFenListener listener) {
         this.onValidFenChanged = listener;
-        // 立即推一次当前值，便于弹窗打开时同步预览
         validateFen();
     }
 
@@ -102,7 +91,6 @@ public class NewGameDialogController {
         int perSide = durationPerSideSpinner != null ? durationPerSideSpinner.getValue() : 0;
         int perMove = durationPerMoveSpinner != null ? durationPerMoveSpinner.getValue() : 0;
 
-        // 如果用户填了 FEN 但解析失败，阻止提交
         if (fen != null) {
             try {
                 new FENCode(fen);
@@ -120,6 +108,6 @@ public class NewGameDialogController {
         boolean timed,
         int durationPerSide,
         int durationPerMove,
-        boolean isRedFirst  // 新增：是否红方先手
+        boolean isRedFirst
     ) {}
 }

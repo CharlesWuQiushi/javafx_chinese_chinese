@@ -13,16 +13,6 @@ import ui.components.ModernDialog;
 import java.net.URL;
 import java.util.*;
 
-/**
- * 棋盘控制器 v2 - 使用统一的 ChessBoardPanel 组件
- * 
- * 数据流：
- * 1. 初始化：ClientEventListener.getPendingGameStart() → initNetworkGame()
- * 2. 走棋：本地 → TcpClient.move() → 服务器 → handleRemoteMove()
- * 3. 悔棋：TcpClient.Undo → handleRemoteUndo()
- * 4. 状态同步：TcpClient.GameState → syncGameState()
- * 5. 和棋/认输：通过 ClientEventListener 回调
- */
 public class ChessboardController2 implements Initializable {
 
     @FXML private BorderPane root;

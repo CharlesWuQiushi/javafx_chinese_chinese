@@ -12,7 +12,6 @@ public class Board {
     final public static int PALACE_HEIGHT = 3;
     final public static int PIECES_PER_SIDE = 16;
 
-    // 使用 FENCode 中已经初始化好的常量，避免循环依赖
     public static FENCode INITIAL_CODE = FENCode.INITIAL_CODE;
 
     protected PieceOnBoard[][] board;
@@ -131,17 +130,16 @@ public class Board {
     }
 
     public boolean isValidAsInitial (Side sideToMove) {
-        // Check for exactly one General per side
         var redGenerals = findLocation(General.$, Side.RED);
         var blackGenerals = findLocation(General.$, Side.BLACK);
         if (redGenerals.size () != 1 || blackGenerals.size () != 1)
-            return false;
+            return false; // 将呢？
 
         var redGeneralPos = redGenerals.get(0);
         var blackGeneralPos = blackGenerals.get(0);
         if (!inPalaceBounds(Side.RED, redGeneralPos) 
             || !inPalaceBounds(Side.BLACK, blackGeneralPos))
-            return false;
+            return false; // 将不在宫里？
         
         if (General.$.legalDests(at (redGeneralPos)).contains(blackGeneralPos))
             return false; // 将帅对脸。
@@ -153,7 +151,7 @@ public class Board {
         advisors = findLocation (Advisor.$, Side.BLACK);
         for (var advPos : advisors)
             if (!inPalaceBounds (Side.BLACK, advPos))
-                return false;
+                return false; // 仕不在宫里？
         
         var elephants = findLocation (Elephant.$, Side.RED);
         for (var elePos : elephants)
@@ -162,7 +160,7 @@ public class Board {
         elephants = findLocation (Elephant.$, Side.BLACK);
         for (var elePos : elephants)
             if (!inSideBounds (Side.BLACK, elePos))
-                return false;
+                return false; // 相不在本方？
 
         return !Verdict.isStale(this, sideToMove)
             && !Verdict.isOnCheck (this, sideToMove.opposite());

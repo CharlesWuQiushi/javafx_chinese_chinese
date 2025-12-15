@@ -1,9 +1,4 @@
-/*
- * Welcome 页面：完全依赖 atlanta-nord-light.css 的控件皮肤。
- * 本文件仅保留必要的布局微调；文本层级请使用 atlanta 的 title-* / text-* 类名。
- */
-
-/* 左右分栏的最小宽度，防止窗口变窄时挤压表单 */
+/* 左右分栏的最小宽度，防止窗口变窄时挤压 */
 #leftPanel {
     -fx-min-width: 420;
 }
@@ -11,12 +6,11 @@
 #rightPanel {
     -fx-min-width: 380;
 }
-
-/* 让错误提示占位更稳定（具体颜色由主题或默认文本色决定） */
+/* 
 #loginUsernameError,
 #loginPasswordError,
 #regUsernameError,
 #regPasswordError,
 #regConfirmError {
     -fx-wrap-text: true;
-}
+} */

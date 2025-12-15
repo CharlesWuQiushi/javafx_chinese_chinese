@@ -22,7 +22,7 @@ public class User {
 	public static final int PASSWORD_MAX_LENGTH = 64;
 
 	public boolean isGuest () {
-		return username.substring(0, 6).equals("guest_");
+		return username.length() >= 6 && username.substring(0, 6).equals("guest_");
 	}
 
 	public enum UsernameValidationResult {

@@ -24,7 +24,7 @@ public record SessionCardModel(
     String opponentName,
     String redPlayerName,
     String blackPlayerName,
-    boolean isRedFirst  // 新增：是否红方先手
+    boolean isRedFirst
 ) {
 
     public enum Phase {
@@ -45,7 +45,7 @@ public record SessionCardModel(
             "进行中的对局",
             "轮到: " + (session.currentSide().equals("RED") ? "红方" : "黑方"),
             session.isTimed() ? ("计时 " + session.durationPerSide() + "s") : "不计时",
-            "",  // 移除步数显示
+            "",
             session.fenCode(),
             isMyTurn(session) ? "轮到你" : "等待对手",
             session.isTimed(),
@@ -128,10 +128,10 @@ public record SessionCardModel(
             invitation.durationPerSide(),
             invitation.durationPerMove(),
             false, false,
-            false,  // 邀请者不是创建者
+            false,
             invitation.creatorUsername(),
-            null, null,  // invitation 暂无红黑方用户名
-            true  // invitation 默认红方先手
+            null, null,
+            true
         );
     }
 
@@ -140,8 +140,8 @@ public record SessionCardModel(
         return new SessionCardModel(
             Phase.HISTORY,
             sessionId,
-            null,  // title 由 Controller 动态生成
-            null,  // subtitle 由 Controller 动态生成
+            null,
+            null,
             status,
             createdAt,
             fenCode,
@@ -149,7 +149,7 @@ public record SessionCardModel(
             false, 0, 0,
             false, false,
             true,
-            null,  // opponentName 不再使用
+            null,
             redPlayerName,
             blackPlayerName,
             isRedFirst

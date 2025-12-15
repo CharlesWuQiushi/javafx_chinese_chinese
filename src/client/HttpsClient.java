@@ -26,8 +26,6 @@ public class HttpsClient implements AutoCloseable {
     public sealed interface ApiResult permits RegisterResult, LoginResult, SessionsResult, SessionDetailResult {
         boolean success();
         String error();
-        
-        default boolean failed() { return !success(); }
     }
 
     public sealed interface RegisterResult extends ApiResult 
@@ -36,12 +34,10 @@ public class HttpsClient implements AutoCloseable {
         record Success(String userId, String message) implements RegisterResult {
             @Override public boolean success() { return true; }
             @Override public String error() { return null; }
-            @Override public String toString() { return "RegisterResult.Success{userId=%s}".formatted(userId); }
         }
         
         record Failure(String error) implements RegisterResult {
             @Override public boolean success() { return false; }
-            @Override public String toString() { return "RegisterResult.Failure{error=%s}".formatted(error); }
         }
     }
 
@@ -51,12 +47,10 @@ public class HttpsClient implements AutoCloseable {
         record Success(String userId, String token) implements LoginResult {
             @Override public boolean success() { return true; }
             @Override public String error() { return null; }
-            @Override public String toString() { return "LoginResult.Success{userId=%s}".formatted(userId); }
         }
         
         record Failure(String error) implements LoginResult {
             @Override public boolean success() { return false; }
-            @Override public String toString() { return "LoginResult.Failure{error=%s}".formatted(error); }
         }
     }
 
@@ -66,14 +60,10 @@ public class HttpsClient implements AutoCloseable {
         record Success(int total, int start, int end, List<SessionSummary> sessions) implements SessionsResult {
             @Override public boolean success() { return true; }
             @Override public String error() { return null; }
-            @Override public String toString() { 
-                return "SessionsResult.Success{total=%d, count=%d}".formatted(total, sessions.size()); 
-            }
         }
         
         record Failure(String error) implements SessionsResult {
             @Override public boolean success() { return false; }
-            @Override public String toString() { return "SessionsResult.Failure{error=%s}".formatted(error); }
         }
     }
 
@@ -83,14 +73,10 @@ public class HttpsClient implements AutoCloseable {
         record Success(SessionSummary session, List<ActionRecord> actions, int actionCount) implements SessionDetailResult {
             @Override public boolean success() { return true; }
             @Override public String error() { return null; }
-            @Override public String toString() { 
-                return "SessionDetailResult.Success{actionCount=%d}".formatted(actionCount); 
-            }
         }
         
         record Failure(String error) implements SessionDetailResult {
             @Override public boolean success() { return false; }
-            @Override public String toString() { return "SessionDetailResult.Failure{error=%s}".formatted(error); }
         }
     }
 
@@ -106,12 +92,7 @@ public class HttpsClient implements AutoCloseable {
         String status,
         String createdAt,
         String endedAt
-    ) {
-        @Override
-        public String toString() {
-            return "Session{%s..., status=%s}".formatted(sessionId.substring(0, 8), status);
-        }
-    }
+    ) {}
 
     public sealed interface ActionRecord permits ActionRecord.Init, ActionRecord.Move, ActionRecord.DrawReply, ActionRecord.Other {
         int actionId();
@@ -122,41 +103,29 @@ public class HttpsClient implements AutoCloseable {
 
         record Init(int actionId, int actionNumber, String playerId, String timestamp, String fenCode) implements ActionRecord {
             @Override public String actionType() { return "INIT"; }
-            @Override public String toString() { return "Action{#%d, INIT}".formatted(actionNumber); }
         }
 
         record Move(int actionId, int actionNumber, String playerId, String timestamp,
                     int fromX, int fromY, int toX, int toY, 
                     String notationChn, String notationEng) implements ActionRecord {
             @Override public String actionType() { return "MOVE"; }
-            @Override public String toString() { 
-                return "Action{#%d, MOVE, %s}".formatted(actionNumber, notationChn != null ? notationChn : "(%d,%d)->(%d,%d)".formatted(fromX, fromY, toX, toY)); 
-            }
         }
 
         record DrawReply(int actionId, int actionNumber, String playerId, String timestamp, boolean accepted) implements ActionRecord {
             @Override public String actionType() { return "DRAW_REPLY"; }
-            @Override public String toString() { return "Action{#%d, DRAW_REPLY, accepted=%b}".formatted(actionNumber, accepted); }
         }
 
         record Other(int actionId, int actionNumber, String playerId, String actionType, String timestamp) implements ActionRecord {
-            @Override public String toString() { return "Action{#%d, %s}".formatted(actionNumber, actionType); }
         }
     }
 
     public HttpsClient(String host, int port) {
-        // IPv6 地址需要用方括号包裹
         String formattedHost = host.contains(":") ? "[" + host + "]" : host;
-        String scheme = ServerConfig.USE_PLAINTEXT ? "http" : "https";
+        String scheme = "http";
         this.baseUrl = scheme + "://" + formattedHost + ":" + port;
-        if (ServerConfig.USE_PLAINTEXT) {
-            // 纯文本模式：不使用 SSL
-            this.httpClient = HttpClient.newBuilder()
-                .connectTimeout(Duration.ofSeconds(10))
-                .build();
-        } else {
-            this.httpClient = createTrustAllClient();
-        }
+        this.httpClient = HttpClient.newBuilder()
+            .connectTimeout(Duration.ofSeconds(10))
+            .build();
     }
     public HttpsClient() {
         this("localhost", 8443);
@@ -175,13 +144,13 @@ public class HttpsClient implements AutoCloseable {
             if (getBoolean(response, "success")) {
                 return new RegisterResult.Success(
                     getString(response, "user_id"),
-                    getString(response, "message", "Registration successful")
+                    getString(response, "message", "注册成功")
                 );
             } else {
-                return new RegisterResult.Failure(getString(response, "error", "Unknown error"));
+                return new RegisterResult.Failure(getString(response, "error", "未知错误"));
             }
         } catch (Exception e) {
-            return new RegisterResult.Failure("Connection error: " + e.getMessage());
+            return new RegisterResult.Failure("连接错误：" + e.getMessage());
         }
     }
     public LoginResult login(String username, String password) {
@@ -201,15 +170,15 @@ public class HttpsClient implements AutoCloseable {
                 
                 return new LoginResult.Success(userId, token);
             } else {
-                return new LoginResult.Failure(getString(response, "error", "Unknown error"));
+                return new LoginResult.Failure(getString(response, "error", "未知错误"));
             }
         } catch (Exception e) {
-            return new LoginResult.Failure("Connection error: " + e.getMessage());
+            return new LoginResult.Failure("连接错误：" + e.getMessage());
         }
     }
     public SessionsResult getSessions(String opponentUsername, int start, int end) {
         if (!isLoggedIn()) {
-            return new SessionsResult.Failure("Not logged in");
+            return new SessionsResult.Failure("未登录");
         }
 
         var body = mapper.createObjectNode()
@@ -238,10 +207,10 @@ public class HttpsClient implements AutoCloseable {
                     List.copyOf(sessions)
                 );
             } else {
-                return new SessionsResult.Failure(getString(response, "error", "Unknown error"));
+                return new SessionsResult.Failure(getString(response, "error", "未知错误"));
             }
         } catch (Exception e) {
-            return new SessionsResult.Failure("Connection error: " + e.getMessage());
+            return new SessionsResult.Failure("连接错误：" + e.getMessage());
         }
     }
 
@@ -251,7 +220,7 @@ public class HttpsClient implements AutoCloseable {
 
     public SessionDetailResult getSessionDetail(String sessionId) {
         if (!isLoggedIn()) {
-            return new SessionDetailResult.Failure("Not logged in");
+            return new SessionDetailResult.Failure("未登录");
         }
 
         var body = mapper.createObjectNode()
@@ -277,10 +246,10 @@ public class HttpsClient implements AutoCloseable {
                     getInt(response, "action_count")
                 );
             } else {
-                return new SessionDetailResult.Failure(getString(response, "error", "Unknown error"));
+                return new SessionDetailResult.Failure(getString(response, "error", "未知错误"));
             }
         } catch (Exception e) {
-            return new SessionDetailResult.Failure("Connection error: " + e.getMessage());
+            return new SessionDetailResult.Failure("连接错误：" + e.getMessage());
         }
     }
 
@@ -341,7 +310,7 @@ public class HttpsClient implements AutoCloseable {
                 .connectTimeout(Duration.ofSeconds(10))
                 .build();
         } catch (Exception e) {
-            throw new RuntimeException("Failed to create trust-all SSL context", e);
+            throw new RuntimeException("创建不验证证书的 SSL 上下文失败", e);
         }
     }
 

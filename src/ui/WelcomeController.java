@@ -182,7 +182,7 @@ public class WelcomeController implements Initializable {
             Platform.runLater(() -> {
                 setUIEnabled(true);
                 ModernDialog.showError(Main.getPrimaryStage(), "登录失败",
-                        "登录过程中发生错误: " + event.getSource().getException().getMessage());
+                        "登录时发生错误：" + event.getSource().getException().getMessage());
             });
         });
 
@@ -209,8 +209,8 @@ public class WelcomeController implements Initializable {
                 tcpClient.connect(token);
                 Main.setTcpClient(tcpClient);
             } catch (Exception e) {
-                ModernDialog.showError(Main.getPrimaryStage(), "连接失败",
-                        "登录成功，但连接游戏服务器失败：" + e.getMessage());
+        ModernDialog.showError(Main.getPrimaryStage(), "连接游戏服务器失败",
+            "登录成功，但连接游戏服务器失败：" + e.getMessage());
                 setUIEnabled(true);
                 return;
             }
@@ -225,11 +225,10 @@ public class WelcomeController implements Initializable {
 
     @FXML
     private void onGuestLogin() {
-        // 生成随机用户名和密码
         java.util.Random random = new java.util.Random();
-        int randomNum = random.nextInt(900000) + 100000; // 6位数字: 100000-999999
-        String guestUsername = "guest_" + randomNum;     // 格式: guest_123456 (12字符，符合3-20限制)
-        String guestPassword = "Guest" + randomNum + "Aa"; // 格式: Guest123456Aa (包含大小写和数字)
+        int randomNum = random.nextInt(900000) + 100000; 
+        String guestUsername = "guest_" + randomNum;
+        String guestPassword = "Guest" + randomNum + "Aa"; 
 
         setUIEnabled(false);
 
@@ -242,14 +241,14 @@ public class WelcomeController implements Initializable {
                 // Step 1: 注册游客账户
                 var regResult = httpsClient.register(guestUsername, guestPassword, true);
                 if (regResult instanceof HttpsClient.RegisterResult.Failure f)
-                    return new LoginResult(false, "游客注册失败: " + f.error(), null);
+                    return new LoginResult(false, "游客注册失败：" + f.error(), null);
                 
                 // Step 2: 自动登录
                 var loginResult = httpsClient.login(guestUsername, guestPassword);
                 if (loginResult instanceof HttpsClient.LoginResult.Success s) {
                     return new LoginResult(true, s.token(), s.userId());
                 } else if (loginResult instanceof HttpsClient.LoginResult.Failure f) {
-                    return new LoginResult(false, "游客登录失败: " + f.error(), null);
+                    return new LoginResult(false, "游客登录失败：" + f.error(), null);
                 } else {
                     return new LoginResult(false, "未知错误", null);
                 }
@@ -272,7 +271,7 @@ public class WelcomeController implements Initializable {
             Platform.runLater(() -> {
                 setUIEnabled(true);
                 ModernDialog.showError(Main.getPrimaryStage(), "游客登录失败",
-                        "连接服务器失败: " + event.getSource().getException().getMessage());
+                        "连接服务器失败：" + event.getSource().getException().getMessage());
             });
         });
 
@@ -343,7 +342,7 @@ public class WelcomeController implements Initializable {
             Platform.runLater(() -> {
                 setUIEnabled(true);
                 ModernDialog.showError(Main.getPrimaryStage(), "注册失败",
-                        "注册过程中发生错误: " + event.getSource().getException().getMessage());
+                        "注册时发生错误：" + event.getSource().getException().getMessage());
             });
         });
 
@@ -354,8 +353,8 @@ public class WelcomeController implements Initializable {
         setUIEnabled(true);
 
         if (result.success) {
-            ModernDialog.showInfo(Main.getPrimaryStage(), "注册成功",
-                    "用户 " + username + " 注册成功！\n请登录以继续。");
+        ModernDialog.showInfo(Main.getPrimaryStage(), "注册完成",
+            "用户 " + username + " 已注册，请登录。\n");
 
             onTabLogin();
             loginUsernameField.setText(username);

@@ -1,11 +1,9 @@
 package server;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import core.*;
-import io.netty.channel.Channel;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.SimpleChannelInboundHandler;
 import io.netty.handler.timeout.IdleState;
@@ -13,15 +11,9 @@ import io.netty.handler.timeout.IdleStateEvent;
 import session.*;
 import static server.JsonHelpers.*;
 
-import java.util.List;
-import java.util.Set;
 import java.util.UUID;
 import java.sql.SQLException;
 
-/**
- * TCP 命令处理器
- * 处理对局创建和游戏操作
- */
 public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
 
     @Override
@@ -59,7 +51,7 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
 
             User user = UserRepository.findByToken(token);
             if (user == null) {
-                sendError(ctx, "UNAUTHORIZED", "Invalid or expired token");
+                sendError(ctx, "UNAUTHORIZED", "token 无效或已过期，请重新登录。");
                 return;
             }
 
@@ -86,12 +78,12 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
                 case "PING" -> sendResponse(ctx, "PONG", null);
                 case "GET_STATE" -> handleGetState(ctx, json, user);
 
-                default -> sendError(ctx, "UNKNOWN_COMMAND", "Unknown command: " + command);
+                default -> sendError(ctx, "UNKNOWN_COMMAND", "未知指令：" + command);
             }
 
         } catch (Exception e) {
             e.printStackTrace();
-            sendError(ctx, "PARSE_ERROR", "Failed to parse command: " + e.getMessage());
+            sendError(ctx, "PARSE_ERROR", "命令解析失败：" + e.getMessage());
         }
     }
 
@@ -113,7 +105,7 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
     private void handleCreate(ChannelHandlerContext ctx, JsonNode params, User user) throws Exception {
         if (isUserInOngoingSession(user.getUserID())
                 || isUserInPendingSession(user.getUserID())) {
-            sendError(ctx, "CREATE_PENDING_FAILED", "You are already in an ongoing session.");
+            sendError(ctx, "CREATE_PENDING_FAILED", "你已有进行中棋局，无法创建新局。");
             return;
         }
 
@@ -129,7 +121,7 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
             try {
                 fenCode = new FENCode(fenCodeStr);
             } catch (IllegalArgumentException e) {
-                sendError(ctx, "INVALID_FEN_CODE", "Invalid FEN code: " + e.getMessage());
+                sendError(ctx, "INVALID_FEN_CODE", "FEN 无效：" + e.getMessage());
                 return;
             }
         } else {
@@ -138,9 +130,9 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
 
         Side sideToMove = isRedFirst ? Side.RED : Side.BLACK;
         Board board = new Board(fenCode);
-        if (!board.isValidAsInitial(sideToMove)) {
-            sendError(ctx, "INVALID_FEN_CODE",
-                    "The provided FEN code represents an invalid / impossible board state.");
+    if (!board.isValidAsInitial (sideToMove)) {
+        sendError(ctx, "INVALID_FEN_CODE",
+            "提供的 FEN 表示不合法或不可能的棋盘局面。");
             return;
         }
 
@@ -148,7 +140,7 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
                 user.getUserID(), user.username, isRed ? Side.RED : Side.BLACK,
                 fenCode, isTimed, duration, durationPerMove, isRedFirst);
         if (pending == null) {
-            sendError(ctx, "CREATE_PENDING_FAILED", "You already have an active pending session. Abandon it first.");
+            sendError(ctx, "CREATE_PENDING_FAILED", "你已有待开始的对局，请先取消后重试。");
             return;
         }
 
@@ -161,7 +153,7 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
     private void handleInvite(ChannelHandlerContext ctx, JsonNode json, User user) throws Exception {
         if (isUserInOngoingSession(user.getUserID())
                 || hasUserAcceptedInvitation(user.getUserID())) {
-            sendError(ctx, "INVITATION_FAILED", "You are already in an ongoing or pending session.");
+            sendError(ctx, "INVITATION_FAILED", "你已有进行中或待开始的对局，无法邀请。");
             return;
         }
 
@@ -169,12 +161,12 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
         String sessionIdStr = getString(json, "session_id", "");
         User targetUser = UserRepository.findByUsername(targetUsername);
         if (targetUser == null) {
-            sendError(ctx, "USER_NOT_FOUND", "Target user not found: " + targetUsername);
+            sendError(ctx, "USER_NOT_FOUND", "找不到用户：" + targetUsername);
             return;
         }
         if (isUserInOngoingSession(targetUser.getUserID())
                 || isUserInPendingSession(targetUser.getUserID())) {
-            sendError(ctx, "INVITATION_FAILED", "Target user is already in an ongoing/pending session.");
+            sendError(ctx, "INVITATION_FAILED", "对方已有对局或邀请，无法邀请。");
             return;
         }
 
@@ -182,13 +174,13 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
         try {
             sessionId = UUID.fromString(sessionIdStr);
         } catch (IllegalArgumentException e) {
-            sendError(ctx, "INVALID_SESSION_ID", "Invalid session_id format");
+            sendError(ctx, "INVALID_SESSION_ID", "session_id 格式无效。");
             return;
         }
 
         PendingSession pending = PendingSession.invite(user.getUserID(), targetUser.getUserID(), sessionId);
         if (pending == null) {
-            sendError(ctx, "INVITATION_FAILED", "Failed to send invitation.");
+            sendError(ctx, "INVITATION_FAILED", "邀请发送失败。");
             return;
         }
 
@@ -208,7 +200,7 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
     private void handleJoin(ChannelHandlerContext ctx, JsonNode json, User user) throws Exception {
         if (isUserInOngoingSession(user.getUserID())
                 || hasUserAcceptedInvitation(user.getUserID())) {
-            sendError(ctx, "JOIN_FAILED", "You are already in an ongoing or pending session.");
+            sendError(ctx, "JOIN_FAILED", "你已有进行中或待开始的对局，无法加入。");
             return;
         }
 
@@ -217,13 +209,13 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
         try {
             sessionId = UUID.fromString(sessionIdStr);
         } catch (IllegalArgumentException e) {
-            sendError(ctx, "INVALID_SESSION_ID", "Invalid session_id format");
+            sendError(ctx, "INVALID_SESSION_ID", "session_id 格式无效。");
             return;
         }
 
         var cancelled = PendingSession.join(user.getUserID(), user.username, sessionId);
         if (cancelled == null) {
-            sendError(ctx, "JOIN_FAILED", "Failed to join the pending session.");
+            sendError(ctx, "JOIN_FAILED", "加入对局失败。");
             return;
         }
         for (PendingSession cp : cancelled) {
@@ -250,13 +242,13 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
         try {
             sessionId = UUID.fromString(sessionIdStr);
         } catch (IllegalArgumentException e) {
-            sendError(ctx, "INVALID_SESSION_ID", "Invalid session_id format");
+            sendError(ctx, "INVALID_SESSION_ID", "session_id 格式无效。");
             return;
         }
 
         boolean success = PendingSession.quit(user.getUserID(), sessionId);
         if (!success) {
-            sendError(ctx, "QUIT_FAILED", "Failed to quit the pending session.");
+            sendError(ctx, "QUIT_FAILED", "退出待定对局失败。");
             return;
         }
 
@@ -275,14 +267,14 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
         try {
             sessionId = UUID.fromString(sessionIdStr);
         } catch (IllegalArgumentException e) {
-            sendError(ctx, "INVALID_SESSION_ID", "Invalid session_id format");
+            sendError(ctx, "INVALID_SESSION_ID", "session_id 格式无效。");
             return;
         }
 
-        boolean isReady = getString(json, "command", "").equalsIgnoreCase("READY_SET");
+        boolean isReady = getString(json, "command", "").equals("READY_SET");
         var status = PendingSession.setReady(user.getUserID(), sessionId, isReady);
         if (status == PendingSession.ReadyStatus.FAILURE) {
-            sendError(ctx, "SET_READY_FAILED", "Failed to set ready status.");
+            sendError(ctx, "SET_READY_FAILED", "设置准备状态失败。");
             return;
         }
 
@@ -318,13 +310,13 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
         try {
             sessionId = UUID.fromString(sessionIdStr);
         } catch (IllegalArgumentException e) {
-            sendError(ctx, "INVALID_SESSION_ID", "Invalid session_id format");
+            sendError(ctx, "INVALID_SESSION_ID", "session_id 格式无效。");
             return;
         }
 
         PendingSession abandoned = PendingSession.abandon(user.getUserID(), sessionId);
         if (abandoned == null) {
-            sendError(ctx, "ABANDON_FAILED", "Failed to abandon session. You may not be the creator.");
+            sendError(ctx, "ABANDON_FAILED", "取消对局失败：只有创建者可取消。");
             return;
         }
 
@@ -344,13 +336,13 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
         try {
             sessionId = UUID.fromString(sessionIdStr);
         } catch (IllegalArgumentException e) {
-            sendError(ctx, "INVALID_SESSION_ID", "Invalid session_id format");
+            sendError(ctx, "INVALID_SESSION_ID", "session_id 格式无效。");
             return;
         }
 
         PendingSession pending = PendingSession.decline(user.getUserID(), sessionId);
         if (pending == null) {
-            sendError(ctx, "DECLINE_FAILED", "Failed to decline invitation");
+            sendError(ctx, "DECLINE_FAILED", "拒绝邀请失败。");
             return;
         }
 
@@ -370,7 +362,7 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
         String sessionIdStr = getString(json, "session_id");
 
         if (sessionIdStr == null) {
-            sendError(ctx, "INVALID_PARAMS", "session_id is required");
+            sendError(ctx, "INVALID_PARAMS", "缺少 session_id。");
             return null;
         }
 
@@ -378,12 +370,12 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
         Session session = GameSessionManager.getSession(sessionId);
 
         if (session == null) {
-            sendError(ctx, "SESSION_NOT_FOUND", "Session not found");
+            sendError(ctx, "SESSION_NOT_FOUND", "未找到该对局。");
             return null;
         }
 
         if (!session.isPlayerInSession(user.getUserID())) {
-            sendError(ctx, "ACCESS_DENIED", "You are not a participant of this session");
+            sendError(ctx, "ACCESS_DENIED", "权限不足：你不是该局参与者。");
             return null;
         }
 
@@ -398,7 +390,7 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
             UUID sessionId = session.getSessionID();
 
             if (!user.getUserID().equals(session.getCurrentPlayerID())) {
-                sendError(ctx, "NOT_YOUR_TURN", "It's not your turn");
+                sendError(ctx, "NOT_YOUR_TURN", "当前不轮到你走。");
                 return;
             }
 
@@ -409,14 +401,13 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
 
             MoveOnBoardNotated mobn = session.move(fromX, fromY, toX, toY);
             if (mobn == null) {
-                sendError(ctx, "INVALID_MOVE", "The move is invalid.");
+                sendError(ctx, "INVALID_MOVE", "走法无效。");
                 return;
             }
             Verdict verdict = mobn.verdict;
             ActionRepository.saveWithAutoNumber(sessionId,
                     new DoMove(user.getUserID(), mobn));
 
-            // 广播走棋结果
             ObjectNode moveMsg = mapper.createObjectNode()
                     .put("type", "MOVE")
                     .put("session_id", sessionId.toString())
@@ -424,9 +415,8 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
                     .put("fen_code", new FENCode(session).toString())
                     .put("current_side", session.getCurrentSide().name())
                     .put("move_count", session.getBoardHistorySize() - 1)
-                    .setAll(mobn.toJsonNode()); // 用于客户端验证消息连续性
+                    .setAll(mobn.toJsonNode());
 
-            // 检查是否将军
             if (verdict == Verdict.CHECK) {
                 moveMsg.put("is_check", true);
                 moveMsg.put("message", "将军！");
@@ -478,12 +468,12 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
 
         synchronized (session) {
             if (session.isTimed()) {
-                sendError(ctx, "UNDO_DISABLED", "Undo is disabled in timed games");
+                sendError(ctx, "UNDO_DISABLED", "计时赛不允许悔棋。");
                 return;
             }
             int undoSteps = session.undo(user.getUserID());
             if (undoSteps == 0) {
-                sendError(ctx, "UNDO_FAILED", "Cannot undo: no moves to undo.");
+                sendError(ctx, "UNDO_FAILED", "无法悔棋：暂无可悔的步数。");
                 return;
             }
 
@@ -507,7 +497,7 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
             return;
         synchronized (session) {
             if (session.getDrawRequestorId() != null) {
-                sendError(ctx, "DRAW_REQUEST_EXISTS", "Handle previously raised request first.");
+                sendError(ctx, "DRAW_REQUEST_EXISTS", "已有未处理的和棋请求，请先处理。");
                 return;
             }
 
@@ -515,13 +505,12 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
             ActionRepository.saveWithAutoNumber(session.getSessionID(), new DoDrawRequest(user.getUserID()));
 
             UUID opponentId = session.getOpponentPlayerID(user.getUserID());
-            ObjectNode drawReqMsg = mapper.createObjectNode()
+        ObjectNode drawReqMsg = mapper.createObjectNode()
                     .put("type", "DRAW_REQUEST")
                     .put("session_id", session.getSessionID().toString())
                     .put("player_id", user.getUserID().toString())
-                    .put("message", "对手请求和棋，请回复 DRAW_REPLY。");
+            .put("message", "对方申请和棋，请回复同意或拒绝。");
 
-            // Only send to opponent, not back to requester
             ConnectionRegistry.sendToUser(opponentId, drawReqMsg.toString());
 
         }
@@ -536,10 +525,10 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
             UUID sender = session.getDrawRequestorId();
             if (sender == null || sender.equals(user.getUserID())) {
                 sendError(ctx, "NO_DRAW_REQUEST_TO_REPLY",
-                        "Cannot reply to draw request sent by yourself or by nobody.");
+                        "没有可回复的和棋请求，或不能回复自己发起的请求。");
                 return;
             }
-            session.requestDraw(user.getUserID());
+            session.requestDraw(null);
             ActionRepository.saveWithAutoNumber(session.getSessionID(), new DoDrawReply(user.getUserID(), accepted));
 
             ObjectNode drawReplyMsg = mapper.createObjectNode()
@@ -550,25 +539,24 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
 
             if (accepted) {
                 drawReplyMsg.put("result", "DRAW");
-                drawReplyMsg.put("message", "双方同意和棋，对局结束。");
+                drawReplyMsg.put("message", "双方同意和棋，局终。");
             } else {
-                drawReplyMsg.put("message", "和棋请求被拒绝，对局继续。");
+                drawReplyMsg.put("message", "和棋被拒，对局继续。");
             }
 
             ConnectionRegistry.broadcastToSession(session.getSessionID(), drawReplyMsg.toString());
 
-            // 如果和棋被接受，发送 GAME_END 事件并结束对局
-            if (accepted) {
-                ObjectNode endMsg = mapper.createObjectNode()
-                        .put("type", "GAME_END")
-                        .put("session_id", session.getSessionID().toString())
-                        .put("winner_id", (String) null)
-                        .put("result", "DRAW")
-                        .put("verdict", "REQUESTED_DRAW");
-                ConnectionRegistry.broadcastToSession(session.getSessionID(), endMsg.toString());
+            if (!accepted)
+                return;
+            ObjectNode endMsg = mapper.createObjectNode()
+                    .put("type", "GAME_END")
+                    .put("session_id", session.getSessionID().toString())
+                    .put("winner_id", (String) null)
+                    .put("result", "DRAW")
+                    .put("verdict", "REQUESTED_DRAW");
+            ConnectionRegistry.broadcastToSession(session.getSessionID(), endMsg.toString());
 
-                endSession(session, "REQUESTED_DRAW", Verdict.ONGOING);
-            }
+            endSession(session, "REQUESTED_DRAW", Verdict.ONGOING);
         }
     }
 
@@ -589,10 +577,9 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
                     .put("player_id", user.getUserID().toString())
                     .put("winner_id", winnerId.toString())
                     .put("result", result)
-                    .put("message", "对局结束。" + user.username + " 认输。");
+                    .put("message", "对局结束，" + user.username + " 认输。");
             ConnectionRegistry.broadcastToSession(session.getSessionID(), resignMsg.toString());
 
-            // 发送 GAME_END 事件
             ObjectNode endMsg = mapper.createObjectNode()
                     .put("type", "GAME_END")
                     .put("session_id", session.getSessionID().toString())
@@ -616,8 +603,8 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
             sendJson(ctx, stateMsg);
         }
     }
-
-    // ==================== Utility ====================
+    
+    /* Helper Functions */
 
     private void sendReconnectState(ChannelHandlerContext ctx, User user) {
         ObjectNode stateMsg = mapper.createObjectNode();
@@ -666,7 +653,7 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
     @Override
     public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {
         cause.printStackTrace();
-        sendError(ctx, "SERVER_ERROR", cause.getMessage());
+        sendError(ctx, "SERVER_ERROR", "服务器内部错误：" + cause.getMessage());
         ctx.close();
     }
 

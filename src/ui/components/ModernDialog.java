@@ -13,8 +13,6 @@ import javafx.stage.Modality;
 import javafx.stage.Stage;
 import javafx.stage.StageStyle;
 
-import java.io.IOException;
-
 public class ModernDialog {
 
     public enum DialogType {
@@ -56,8 +54,8 @@ public class ModernDialog {
         contentArea.setVisible(false);
         contentArea.setManaged(false);
     }
-
-    // ========== Builder 模式 ==========
+    
+    // 用 Builder 方式写，更清晰
 
     public static Builder builder() {
         return new Builder();
@@ -129,14 +127,13 @@ public class ModernDialog {
             try {
                 FXMLLoader loader = new FXMLLoader(
                         getClass().getResource("/ui/resources/components/ModernDialog.fxml"));
-                VBox root = loader.load();
                 ModernDialog controller = loader.getController();
 
                 controller.configure(this);
                 controller.showAndWait();
 
                 return controller.confirmed;
-            } catch (IOException e) {
+            } catch (Exception e) {
                 e.printStackTrace();
                 return false;
             }
@@ -146,12 +143,11 @@ public class ModernDialog {
             try {
                 FXMLLoader loader = new FXMLLoader(
                         getClass().getResource("/ui/resources/components/ModernDialog.fxml"));
-                VBox root = loader.load();
                 ModernDialog controller = loader.getController();
 
                 controller.configure(this);
                 controller.dialog.show();
-            } catch (IOException e) {
+            } catch (Exception e) {
                 e.printStackTrace();
             }
         }

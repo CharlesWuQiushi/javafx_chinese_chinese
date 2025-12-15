@@ -2,7 +2,7 @@ package core;
 
 import java.util.ArrayList;
 
-public class Cannon extends Piece {
+public final class Cannon extends Piece {
 
 	private Cannon () {
 		super('砲', '炮', 'c', 'C', 2, true);
