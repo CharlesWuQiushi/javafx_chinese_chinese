@@ -127,6 +127,8 @@ public class ModernDialog {
             try {
                 FXMLLoader loader = new FXMLLoader(
                         getClass().getResource("/ui/resources/components/ModernDialog.fxml"));
+                // load FXML first so controller is created
+                loader.load();
                 ModernDialog controller = loader.getController();
 
                 controller.configure(this);
@@ -143,6 +145,8 @@ public class ModernDialog {
             try {
                 FXMLLoader loader = new FXMLLoader(
                         getClass().getResource("/ui/resources/components/ModernDialog.fxml"));
+                // load FXML first so controller is created
+                loader.load();
                 ModernDialog controller = loader.getController();
 
                 controller.configure(this);
