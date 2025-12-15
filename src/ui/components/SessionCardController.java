@@ -71,9 +71,14 @@ public class SessionCardController {
         }
 
         if (isHistory) {
-            // 历史对局：显示红方 - 黑方 用户名
-            if (redPlayerLabel != null) redPlayerLabel.setText(nullToEmpty(model.redPlayerName()));
-            if (blackPlayerLabel != null) blackPlayerLabel.setText(nullToEmpty(model.blackPlayerName()));
+            // 历史对局：根据 isRedFirst 决定左右顺序
+            // 先手在左，后手在右
+            String leftPlayer = model.isRedFirst() ? model.redPlayerName() : model.blackPlayerName();
+            String rightPlayer = model.isRedFirst() ? model.blackPlayerName() : model.redPlayerName();
+            
+            if (redPlayerLabel != null) redPlayerLabel.setText(nullToEmpty(leftPlayer));
+            if (blackPlayerLabel != null) blackPlayerLabel.setText(nullToEmpty(rightPlayer));
+            
             // 副标题显示中文结果
             if (subtitleLabel != null) subtitleLabel.setText(SessionCardModel.translateStatus(model.statusText()));
         } else {

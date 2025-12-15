@@ -23,7 +23,8 @@ public record SessionCardModel(
     boolean isCreator,
     String opponentName,
     String redPlayerName,
-    String blackPlayerName
+    String blackPlayerName,
+    boolean isRedFirst  // 新增：是否红方先手
 ) {
 
     public enum Phase {
@@ -54,7 +55,8 @@ public record SessionCardModel(
             true,
             opponentName,
             session.redPlayerName(),
-            session.blackPlayerName()
+            session.blackPlayerName(),
+            session.isRedFirst()
         );
     }
 
@@ -107,7 +109,8 @@ public record SessionCardModel(
             opponentReady,
             isCreator,
             pending.targetUsername(),
-            null, null  // pending session 暂无红黑方用户名
+            null, null,  // pending session 暂无红黑方用户名
+            true  // pending 默认红方先手
         );
     }
 
@@ -127,12 +130,13 @@ public record SessionCardModel(
             false, false,
             false,  // 邀请者不是创建者
             invitation.creatorUsername(),
-            null, null  // invitation 暂无红黑方用户名
+            null, null,  // invitation 暂无红黑方用户名
+            true  // invitation 默认红方先手
         );
     }
 
     public static SessionCardModel fromHistory(String sessionId, String redPlayerName, String blackPlayerName,
-                                                String status, String createdAt, String fenCode) {
+                                                String status, String createdAt, String fenCode, boolean isRedFirst) {
         return new SessionCardModel(
             Phase.HISTORY,
             sessionId,
@@ -147,7 +151,8 @@ public record SessionCardModel(
             true,
             null,  // opponentName 不再使用
             redPlayerName,
-            blackPlayerName
+            blackPlayerName,
+            isRedFirst
         );
     }
 

@@ -87,6 +87,10 @@ public class Session {
 		this.blackPlayerID = blackPlayer;
 	}
 
+	public boolean isRedFirst() {
+		return isRedFirst;
+	}
+
 	public List<FENCode> getBoardHistory() {
 		return List.copyOf(boardHistory);
 	}

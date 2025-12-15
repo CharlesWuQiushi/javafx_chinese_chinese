@@ -175,7 +175,11 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
                 .put("message", user.username + " 邀请你进行对局");
         ConnectionRegistry.sendToUser(targetUser.getUserID(), inviteMsg.toString());
 
-        sendResponse(ctx, "INVITE_SENT", "{\"target_username\": \"" + targetUsername + "\"}");
+        ObjectNode inviteSentMsg = mapper.createObjectNode();
+        inviteSentMsg.put("type", "INVITE_SENT");
+        inviteSentMsg.put("target_username", targetUsername);
+
+        sendJson(ctx, inviteSentMsg);
     }
 
     private void handleJoin(ChannelHandlerContext ctx, JsonNode json, User user) throws Exception {
@@ -281,7 +285,7 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
         GameSessionManager.registerSession(session);
         ObjectNode startMsg = session.toJsonNode(true)
             .put("type", "GAME_START")
-            .put("message", "对局开始！红方先行。");
+            .put("message", "对局开始！" + (session.isRedFirst () ? "红方先行。" : "黑方先行。"));
         ConnectionRegistry.broadcastToSession(sessionId, startMsg.toString());
     }
 

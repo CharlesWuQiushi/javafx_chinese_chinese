@@ -244,7 +244,8 @@ public class GameLobbyController implements Initializable, LobbyStateManager.Sta
             int idx = createdAt.lastIndexOf(':');
             createdAt = idx > 0 ? createdAt.substring(0, idx) : createdAt;
             String fenCode = readString(s, "fenCode");
-            models.add(SessionCardModel.fromHistory(sessionId, redPlayerName, blackPlayerName, status, createdAt, fenCode));
+            boolean isRedFirst = s.isRedFirst();
+            models.add(SessionCardModel.fromHistory(sessionId, redPlayerName, blackPlayerName, status, createdAt, fenCode, isRedFirst));
         }
 
         for (SessionCardModel m : models) {

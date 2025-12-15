@@ -87,8 +87,7 @@ public sealed interface SessionCardAction {
 
         switch (model.phase()) {
             case HISTORY -> {
-                actions.add(new Replay(model.sessionId()));
-                actions.add(new ViewDetails(model.sessionId()));
+                // 历史对局不显示任何按钮（通过点击卡片回放）
             }
             case ONGOING -> {
                 actions.add(new Continue(model.sessionId()));

@@ -2,8 +2,6 @@ package ui;
 
 import client.HttpsClient;
 import client.TcpClient;
-import client.TcpClient.GameSessionInfo;
-import client.TcpClient.PendingSessionInfo;
 import client.HttpsClient.SessionSummary;
 import core.Board;
 import core.FENCode;
@@ -29,6 +27,9 @@ import ui.LobbyStateManager.ChangeReason;
 import ui.components.ModernDialog;
 
 import java.net.URL;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.ResourceBundle;import java.net.URL;
 import java.lang.reflect.RecordComponent;
 import java.util.ArrayList;
 import java.util.List;
@@ -85,6 +86,11 @@ public class GameLobbyController2 implements Initializable, LobbyStateManager.St
 
     // 缓存历史 FEN 列表（用于回放）
     private final List<String> currentHistoryFenList = new ArrayList<>();
+    
+    // 历史回放状态
+    private final List<core.MoveOnBoardNotated> currentHistoryMoves = new ArrayList<>();
+    private int currentHistoryStep = -1;  // -1 表示初始局面
+    private boolean isRedFirst = true;  // 当前历史对局的先手方
 
     @Override
     public void initialize(URL location, ResourceBundle resources) {
@@ -274,7 +280,8 @@ public class GameLobbyController2 implements Initializable, LobbyStateManager.St
             int idx = createdAt.lastIndexOf(':');
             createdAt = idx > 0 ? createdAt.substring(0, idx) : createdAt;
             String fenCode = readString(s, "fenCode");
-            models.add(SessionCardModel.fromHistory(sessionId, redPlayerName, blackPlayerName, status, createdAt, fenCode));
+            boolean isRedFirst = s.isRedFirst();
+            models.add(SessionCardModel.fromHistory(sessionId, redPlayerName, blackPlayerName, status, createdAt, fenCode, isRedFirst));
         }
 
         for (SessionCardModel m : models) {
@@ -439,7 +446,7 @@ public class GameLobbyController2 implements Initializable, LobbyStateManager.St
         chessBoardPanel.clearHistory();
 
         String primary = switch (model.phase()) {
-            case HISTORY -> "进入回放";
+            case HISTORY -> "返回大厅";  // 历史对局不需要"进入回放"按钮
             case ONGOING -> "继续对局";
             case PENDING_WAITING, PENDING_JOINED -> "等待开始";
             case INVITATION -> "查看邀请";
@@ -471,12 +478,16 @@ public class GameLobbyController2 implements Initializable, LobbyStateManager.St
         });
     }
 
-    private void onHistoryStepSelected(int index) {
-        if (index >= 0 && index < currentHistoryFenList.size()) {
-            int fenIndex = index + 1;
-            if (fenIndex < currentHistoryFenList.size()) {
-                chessBoardPanel.setFen(currentHistoryFenList.get(fenIndex));
-            }
+    private void onHistoryStepSelected(int stepIndex) {
+        // stepIndex 是走步的索引（0-based）
+        // 对应的 FEN 在 currentHistoryFenList[stepIndex + 1]（因为 [0] 是初始局面）
+        if (stepIndex < 0 || stepIndex >= currentHistoryMoves.size()) return;
+        
+        currentHistoryStep = stepIndex;
+        int fenIndex = stepIndex + 1;  // +1 因为 FEN 列表包含初始局面
+        
+        if (fenIndex < currentHistoryFenList.size()) {
+            chessBoardPanel.setFen(currentHistoryFenList.get(fenIndex));
         }
     }
 
@@ -498,45 +509,69 @@ public class GameLobbyController2 implements Initializable, LobbyStateManager.St
             if (result == null) return;
 
             if (result instanceof HttpsClient.SessionDetailResult.Success success) {
-                List<core.MoveOnBoardNotated> moveNotatedList = new ArrayList<>();
+                var sessionSummary = success.session();
+                if (sessionSummary == null) return;
+
+                // 保存先手信息
+                isRedFirst = sessionSummary.isRedFirst();
+
+                // 根据 isRedFirst 选择初始 FEN
+                FENCode initialFen = isRedFirst ? Board.INITIAL_CODE : FENCode.INITIAL_CODE_BLACK_FIRST;
+
+                // 清空并重建历史数据
+                currentHistoryMoves.clear();
                 currentHistoryFenList.clear();
-                currentHistoryFenList.add(Board.INITIAL_CODE.toString());
+                currentHistoryFenList.add(initialFen.toString());
 
-                String currentFen = Board.INITIAL_CODE.toString();
+                String currentFen = initialFen.toString();
 
+                // 处理所有走步，构建 FEN 历史和走步列表
                 for (var action : success.actions()) {
-                    if (action instanceof HttpsClient.ActionRecord.Move move) {
+                    if (action instanceof HttpsClient.ActionRecord.Init init) {
+                        if (init.fenCode() != null && !init.fenCode().isEmpty()) {
+                            currentHistoryFenList.set(0, init.fenCode());
+                            currentFen = init.fenCode();
+                        }
+                    } else if (action instanceof HttpsClient.ActionRecord.Move move) {
                         try {
                             Board board = new Board(new FENCode(currentFen));
                             Location from = new Location(move.fromX(), move.fromY());
                             Location to = new Location(move.toX(), move.toY());
                             PieceOnBoard piece = board.at(from);
                             if (piece != null) {
+                                // 创建带标注的走步
                                 core.MoveOnBoardNotated notated = new core.MoveOnBoardNotated(piece, to);
-                                moveNotatedList.add(notated);
+                                currentHistoryMoves.add(notated);
+                                
+                                // 执行走步并保存 FEN
                                 board.move(new MoveOnBoard(piece, to));
                                 currentFen = new FENCode(board).toString();
+                                currentHistoryFenList.add(currentFen);
                             }
                         } catch (Exception ex) {
-                            // 保持上一个 FEN
-                        }
-                        currentHistoryFenList.add(currentFen);
-                    } else if (action instanceof HttpsClient.ActionRecord.Init init) {
-                        if (init.fenCode() != null && !init.fenCode().isEmpty()) {
-                            currentHistoryFenList.set(0, init.fenCode());
-                            currentFen = init.fenCode();
+                            System.err.println("处理走步失败: " + ex.getMessage());
                         }
                     }
                 }
 
-                // 更新历史列表
+                // 初始化回放状态：显示最后一步
+                currentHistoryStep = currentHistoryMoves.size() - 1;
+
+                // 更新 UI
                 Platform.runLater(() -> {
-                    chessBoardPanel.refreshHistoryFromMoves(moveNotatedList);
+                    chessBoardPanel.setRedPlayerName(sessionSummary.redPlayerName());
+                    chessBoardPanel.setBlackPlayerName(sessionSummary.blackPlayerName());
                     
-                    if (success.session() != null) {
-                        chessBoardPanel.setRedPlayerName(success.session().redPlayerName());
-                        chessBoardPanel.setBlackPlayerName(success.session().blackPlayerName());
+                    // 显示历史走步列表，传入 isRedFirst
+                    chessBoardPanel.refreshHistoryFromMoves(currentHistoryMoves, isRedFirst);
+                    
+                    // 显示最终局面
+                    if (!currentHistoryFenList.isEmpty()) {
+                        chessBoardPanel.setFen(currentHistoryFenList.get(currentHistoryFenList.size() - 1));
                     }
+                    
+                    // 设置 FEN 列表用于导航
+                    chessBoardPanel.setHistoryFenList(currentHistoryFenList);
                 });
 
             } else if (result instanceof HttpsClient.SessionDetailResult.Failure failure) {

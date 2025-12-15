@@ -420,6 +420,12 @@ public class ChessBoardPanel extends HBox {
     }
 
     public void refreshHistoryFromMoves(List<MoveOnBoardNotated> moves) {
+        // 从 session 获取 isRedFirst，如果没有 session 则默认红方先手
+        boolean isRedFirst = session != null ? session.isRedFirst() : true;
+        refreshHistoryFromMoves(moves, isRedFirst);
+    }
+    
+    public void refreshHistoryFromMoves(List<MoveOnBoardNotated> moves, boolean isRedFirst) {
         historyRows.getChildren().clear();
         moveButtonList.clear();
         
@@ -429,7 +435,7 @@ public class ChessBoardPanel extends HBox {
         }
         
         for (int round = 0; round < (moves.size() + 1) / 2; round++) {
-            HBox row = createHistoryRow(moves, round);
+            HBox row = createHistoryRow(moves, round, isRedFirst);
             historyRows.getChildren().add(row);
         }
         
@@ -444,7 +450,7 @@ public class ChessBoardPanel extends HBox {
         updateTurnHighlight();
     }
 
-    private HBox createHistoryRow(List<MoveOnBoardNotated> moves, int round) {
+    private HBox createHistoryRow(List<MoveOnBoardNotated> moves, int round, boolean isRedFirst) {
         HBox row = new HBox(5);
         row.getStyleClass().add("history-row");
         row.setAlignment(Pos.CENTER_LEFT);
@@ -454,18 +460,21 @@ public class ChessBoardPanel extends HBox {
         roundLabel.setMinWidth(30);
         row.getChildren().add(roundLabel);
         
-        int redIndex = round * 2;
-        if (redIndex < moves.size()) {
-            Button redBtn = createMoveButton(moves.get(redIndex), redIndex, true);
-            row.getChildren().add(redBtn);
-            moveButtonList.add(redBtn);
+        // 根据 isRedFirst 决定左右位置
+        // 红方先手：左边是偶数索引（红），右边是奇数索引（黑）
+        // 黑方先手：左边是偶数索引（黑），右边是奇数索引（红）
+        int firstIndex = round * 2;
+        if (firstIndex < moves.size()) {
+            Button firstBtn = createMoveButton(moves.get(firstIndex), firstIndex, isRedFirst);
+            row.getChildren().add(firstBtn);
+            moveButtonList.add(firstBtn);
         }
         
-        int blackIndex = round * 2 + 1;
-        if (blackIndex < moves.size()) {
-            Button blackBtn = createMoveButton(moves.get(blackIndex), blackIndex, false);
-            row.getChildren().add(blackBtn);
-            moveButtonList.add(blackBtn);
+        int secondIndex = round * 2 + 1;
+        if (secondIndex < moves.size()) {
+            Button secondBtn = createMoveButton(moves.get(secondIndex), secondIndex, !isRedFirst);
+            row.getChildren().add(secondBtn);
+            moveButtonList.add(secondBtn);
         }
         
         return row;
@@ -484,6 +493,19 @@ public class ChessBoardPanel extends HBox {
     }
 
     private void jumpToHistoryStep(int stepIndex) {
+        // 在回放模式下，即使没有 session 也要支持跳转
+        if (mode.get() == DisplayMode.REPLAY) {
+            // 历史回放模式：通知外部控制器处理
+            currentViewingStep = stepIndex;
+            updateMoveButtonSelection(stepIndex);
+            
+            if (onHistoryStepSelected != null) {
+                onHistoryStepSelected.accept(stepIndex);
+            }
+            return;
+        }
+        
+        // 交互模式/预览模式：需要 session
         if (session == null) return;
         
         List<MoveOnBoardNotated> moves = session.getMovesHistory();

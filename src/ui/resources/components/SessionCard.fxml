@@ -22,11 +22,11 @@
         <Label fx:id="statusLabel" text="" styleClass="text-muted"/>
     </HBox>
 
-    <!-- 历史对局专用：红方 vs 黑方 -->
+    <!-- 历史对局专用：先手 vs 后手（根据 isRedFirst 动态填充）-->
     <HBox fx:id="historyTitleBox" spacing="4" alignment="CENTER_LEFT" managed="false" visible="false">
-        <Label fx:id="redPlayerLabel" text="" style="-fx-text-fill: #c75450; -fx-font-weight: bold;"/>
+        <Label fx:id="redPlayerLabel" text="" styleClass="text-bold"/>
         <Label text=" - " styleClass="text-muted"/>
-        <Label fx:id="blackPlayerLabel" text="" style="-fx-text-fill: #1a1a1a; -fx-font-weight: bold;"/>
+        <Label fx:id="blackPlayerLabel" text="" styleClass="text-bold"/>
     </HBox>
 
     <!-- 中间：副标题 -->
