@@ -21,6 +21,10 @@ public class User {
 	public static final int PASSWORD_MIN_LENGTH = 6;
 	public static final int PASSWORD_MAX_LENGTH = 64;
 
+	public boolean isGuest () {
+		return username.substring(0, 6).equals("guest_");
+	}
+
 	public enum UsernameValidationResult {
 		VALID ("用户名有效"),
 		INVALID_LENGTH ("用户名长度需在 " + USERNAME_MIN_LENGTH + " 到 " + USERNAME_MAX_LENGTH + " 之间"),

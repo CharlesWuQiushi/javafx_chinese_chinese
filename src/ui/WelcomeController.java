@@ -240,11 +240,9 @@ public class WelcomeController implements Initializable {
                 HttpsClient httpsClient = Main.getHttpsClient();
                 
                 // Step 1: 注册游客账户
-                var regResult = httpsClient.register(guestUsername, guestPassword);
-                if (regResult instanceof HttpsClient.RegisterResult.Failure f) {
-                    // 注册失败（可能用户名已存在，概率极低）
+                var regResult = httpsClient.register(guestUsername, guestPassword, true);
+                if (regResult instanceof HttpsClient.RegisterResult.Failure f)
                     return new LoginResult(false, "游客注册失败: " + f.error(), null);
-                }
                 
                 // Step 2: 自动登录
                 var loginResult = httpsClient.login(guestUsername, guestPassword);

@@ -191,13 +191,13 @@ public class ChessBoardPanel extends HBox {
         Label roundHeader = new Label("回合");
         roundHeader.setMinWidth(30);
         roundHeader.getStyleClass().add("header-cell");
-        Label redHeader = new Label("红方");
-        redHeader.setMinWidth(80);
-        redHeader.getStyleClass().add("header-cell");
-        Label blackHeader = new Label("黑方");
-        blackHeader.setMinWidth(80);
-        blackHeader.getStyleClass().add("header-cell");
-        historyHeader.getChildren().addAll(roundHeader, redHeader, blackHeader);
+        Label leftHeader = new Label(session.isRedFirst() ? "红方" : "黑方");
+        leftHeader.setMinWidth(80);
+        leftHeader.getStyleClass().add("header-cell");
+        Label rightHeader = new Label(session.isRedFirst() ? "黑方" : "红方");
+        rightHeader.setMinWidth(80);
+        rightHeader.getStyleClass().add("header-cell");
+        historyHeader.getChildren().addAll(roundHeader, leftHeader, rightHeader);
         
         historyScrollPane = new ScrollPane();
         historyScrollPane.setFitToWidth(true);

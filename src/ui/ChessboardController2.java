@@ -191,8 +191,8 @@ public class ChessboardController2 implements Initializable {
 
     private void handleVerdictFromServer(String verdict) {
         switch (verdict) {
-            case "CHECKMATE" -> showGameOver("将死！", session.getCurrentSide());
-            case "STALEMATE" -> showGameOver("困毙！", session.getCurrentSide());
+            case "CHECKMATE" -> showGameOver("将死！", session.getCurrentSide().opposite());
+            case "STALEMATE" -> showGameOver("困毙！", session.getCurrentSide().opposite());
             case "DRAW" -> showGameOver("和棋", null);
             default -> {}
         }

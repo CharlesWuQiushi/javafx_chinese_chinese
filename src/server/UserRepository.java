@@ -69,4 +69,13 @@ public class UserRepository {
     public static void clearToken(UUID userId) throws SQLException {
         updateToken(userId, null);
     }
+
+    public static void removeUser (UUID userId) throws SQLException {
+        String sql = "DELETE FROM users WHERE user_id = ?";
+        try (Connection conn = DatabaseManager.getConnection();
+                PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setObject(1, userId);
+            ps.executeUpdate();
+        }
+    }
 }

@@ -33,7 +33,7 @@ public class ConnectionRegistry {
         }
     }
 
-    public static void unregisterUser(Channel channel) {
+    public static UUID unregisterUser(Channel channel) {
         UUID userId = channelUsers.remove(channel);
         if (userId != null) {
             userChannels.remove(userId, channel);
@@ -45,6 +45,7 @@ public class ConnectionRegistry {
                 group.remove(channel);
             }
         }
+        return userId;
     }
 
     public static void joinSession(UUID sessionId, Channel channel) {

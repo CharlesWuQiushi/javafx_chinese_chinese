@@ -93,6 +93,7 @@ public class HttpRequestHandler extends SimpleChannelInboundHandler<FullHttpRequ
     private String handleRegister(JsonNode params) throws Exception {
         String username = getString(params, "username");
         String password = getString(params, "password");
+        boolean isGuest = getBoolean(params, "is_guest", false);
         String preValidationError = preValidate(username, password);
         if (preValidationError != null) {
             return preValidationError;
@@ -102,6 +103,8 @@ public class HttpRequestHandler extends SimpleChannelInboundHandler<FullHttpRequ
         }
 
         User user = new User(username, password);
+        if (user.isGuest() && !isGuest)
+            return error("无法注册以“guest_”开头的游客账户。请更换用户名。");
         UserRepository.save(user);
         return String.format(
                 "{\"success\": true, \"user_id\": \"%s\", \"message\": \"注册成功\"}",

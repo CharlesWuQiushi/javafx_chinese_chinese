@@ -33,7 +33,19 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
     @Override
     public void channelInactive(ChannelHandlerContext ctx) {
         System.out.println("Client disconnected: " + ctx.channel().remoteAddress());
-        ConnectionRegistry.unregisterUser(ctx.channel());
+        UUID userId = ConnectionRegistry.unregisterUser(ctx.channel());
+
+        // Remove guests
+        if (userId == null) return;
+        try {
+            User user = UserRepository.findById(userId);
+            if (user != null && user.isGuest()) {
+                UserRepository.removeUser(userId);
+                System.out.println("[TCP] Removed guest user: " + user.username);
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
     }
 
     @Override
@@ -119,6 +131,14 @@ public class TcpCommandHandler extends SimpleChannelInboundHandler<String> {
             }
         } else {
             fenCode = FENCode.INITIAL_CODE;
+        }
+
+        Side sideToMove = isRedFirst ? Side.RED : Side.BLACK;
+        Board board = new Board(fenCode);
+        if (!board.isValidAsInitial (sideToMove)) {
+            sendError(ctx, "INVALID_FEN_CODE",
+            "The provided FEN code represents an invalid / impossible board state.");
+            return;
         }
 
         PendingSession pending = PendingSession.create(

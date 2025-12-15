@@ -130,6 +130,35 @@ public class Board {
         return inPalaceBounds (side, new Location (x, y));
     }
 
+    public boolean isValidAsInitial (Side sideToMove) {
+        // Check for exactly one General per side
+        var redGenerals = findLocation(General.$, Side.RED);
+        var blackGenerals = findLocation(General.$, Side.BLACK);
+        if (redGenerals.size () != 1 || blackGenerals.size () != 1)
+            return false;
+
+        var redGeneralPos = redGenerals.get(0);
+        var blackGeneralPos = blackGenerals.get(0);
+        if (!inPalaceBounds(Side.RED, redGeneralPos) 
+            || !inPalaceBounds(Side.BLACK, blackGeneralPos))
+            return false;
+        
+        if (General.$.legalDests(at (redGeneralPos)).contains(blackGeneralPos))
+            return false; // 将帅对脸。
+        
+        var advisors = findLocation (Advisor.$, Side.RED);
+        for (var advPos : advisors)
+            if (!inPalaceBounds (Side.RED, advPos))
+                return false;
+        advisors = findLocation (Advisor.$, Side.BLACK);
+        for (var advPos : advisors)
+            if (!inPalaceBounds (Side.BLACK, advPos))
+                return false;
+
+        return !Verdict.isStale(this, sideToMove)
+            && !Verdict.isOnCheck (this, sideToMove.opposite());
+    }
+
     public ArrayList<MoveOnBoard> legalMoves () {
         var moves = new ArrayList<MoveOnBoard>();
         for (var row : board)

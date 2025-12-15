@@ -37,7 +37,7 @@ public enum Verdict {
 		return result;
 	}
 
-	private static boolean isStale (Board board, Side side) {
+	public static boolean isStale (Board board, Side side) {
 		var pobs = board.getOnBoardPieces(side);
 		for (var pob : pobs) {
 			var dests =	pob.legalDests ();
@@ -51,7 +51,7 @@ public enum Verdict {
 		}
 		return true;
 	}
-	private static boolean isOnCheck (Board board, Side side) {
+	public static boolean isOnCheck (Board board, Side side) {
 		Side oppSide = side.opposite();
 		var locs = board.findLocation(General.$, side);
 		if (locs.isEmpty()) return false;

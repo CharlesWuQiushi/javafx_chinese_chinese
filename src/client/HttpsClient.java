@@ -162,10 +162,13 @@ public class HttpsClient implements AutoCloseable {
         this("localhost", 8443);
     }
     public RegisterResult register(String username, String password) {
+        return register(username, password, false);
+    }
+    public RegisterResult register(String username, String password, boolean isGuest) {
         var body = mapper.createObjectNode()
             .put("username", username)
-            .put("password", password);
-
+            .put("password", password)
+            .put("is_guest", isGuest);
         try {
             var response = postRequest("/register", body);
             
