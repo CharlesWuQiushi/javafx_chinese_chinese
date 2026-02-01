@@ -1,156 +1,137 @@
-/* ========== 全局 ========== */
 .root {
     -fx-font-family: "Microsoft YaHei", "KaiTi", "SimSun", sans-serif;
-    -fx-background-color: #f0f4ff;
+    -fx-background-color: -color-bg-default;
 }
 
-/* ========== 游戏容器 ========== */
 .game-container {
-    -fx-background-color: #f8fafc;
+    -fx-background-color: -color-bg-subtle;
     -fx-alignment: center;
 }
 
-/* ========== 棋盘容器 ========== */
-.board-container {
-    -fx-background-color: #f0f4ff;
-    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.1), 15, 0, 0, 5);
-    -fx-border-radius: 12;
-    -fx-background-radius: 12;
-    -fx-padding: 10;
+.status-banner {
+    -fx-font-size: 24px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -color-fg-default;
+    -fx-padding: 10 20;
+    -fx-background-color: -color-bg-overlay;
+    -fx-alignment: center;
 }
 
-/* ========== 历史容器 ========== */
+.board-container {
+    -fx-background-color: -color-bg-default;
+    -fx-effect: dropshadow(gaussian, -color-shadow-default, 15, 0, 0, 5);
+            -fx-padding: 10;
+}
+
 .history-container {
-    -fx-background-color: rgba(255, 255, 255, 0.85);
-    -fx-background-radius: 16;
-    -fx-padding: 20;
+    -fx-background-color: -color-bg-overlay;
+        -fx-padding: 20;
     -fx-max-width: 280;
-    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.1), 10, 0, 0, 3);
+    -fx-effect: dropshadow(gaussian, -color-shadow-default, 10, 0, 0, 3);
 }
 
 .history-title {
     -fx-font-size: 20px;
     -fx-font-weight: bold;
-    -fx-text-fill: #2c3e50;
+    -fx-text-fill: -color-fg-default;
     -fx-padding: 0 0 15 0;
     -fx-alignment: center;
 }
 
-/* ========== 历史按钮 ========== */
 .history-button {
     -fx-pref-width: 240;
-    -fx-pref-height: 40;
-    -fx-font-size: 14px;
+    -fx-pref-height: 36;
     -fx-font-weight: bold;
-    -fx-background-color: white;
-    -fx-background-radius: 10;
-    -fx-border-color: #e0e6ed;
+    -fx-background-color: -color-bg-default;
+    -fx-border-color: -color-border-default;
     -fx-border-width: 1;
     -fx-cursor: hand;
-    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.05), 3, 0, 0, 1);
-    -fx-transition: all 0.2s ease;
 }
 
 .history-button:hover {
-    -fx-background-color: #f0f4ff;
-    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.1), 5, 0, 0, 2);
+    -fx-background-color: -color-accent-subtle;
 }
 
 .history-button:selected {
-    -fx-background-color: #e3f2fd;
-    -fx-border-color: #2196f3;
-    -fx-effect: dropshadow(gaussian, rgba(33, 150, 243, 0.2), 5, 0, 0, 2);
+    -fx-background-color: -color-accent-muted;
+    -fx-border-color: -color-accent-emphasis;
 }
 
 .history-button.red {
-    -fx-text-fill: #d32f2f;
+    -fx-text-fill: -color-danger-emphasis;
 }
 
 .history-button.black {
-    -fx-text-fill: #1976d2;
+    -fx-text-fill: -color-accent-emphasis;
 }
 
-/* ========== 工具按钮 ========== */
 .tool-buttons {
-    -fx-spacing: 15;
+    -fx-spacing: 10;
     -fx-alignment: center;
-    -fx-padding: 20 0 0 0;
+    -fx-padding: 15 0 0 0;
 }
 
+/* 工具按钮使用 Atlanta 的默认 button 样式 */
 .tool-button {
-    -fx-pref-width: 80;
-    -fx-pref-height: 40;
-    -fx-font-size: 15px;
+    -fx-min-width: 70;
     -fx-font-weight: bold;
-    -fx-background-color: #3f51b5;
-    -fx-text-fill: white;
-    -fx-background-radius: 20;
-    -fx-effect: dropshadow(gaussian, rgba(63, 81, 181, 0.3), 6, 0, 0, 3);
-    -fx-cursor: hand;
-    -fx-transition: all 0.2s ease;
 }
 
-.tool-button:hover {
-    -fx-background-color: #5c6bc0;
-    -fx-effect: dropshadow(gaussian, rgba(63, 81, 181, 0.4), 10, 0, 0, 5);
-    -fx-scale-x: 1.03;
-    -fx-scale-y: 1.03;
-}
-
-.tool-button:pressed {
-    -fx-scale-x: 0.98;
-    -fx-scale-y: 0.98;
-}
-
-/* ========== 棋子样式 ========== */
 .chess-piece {
-    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.2), 5, 0, 0, 2);
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.5), 12, 0.2, 3, 4);
     -fx-cursor: hand;
-    -fx-transition: all 0.2s ease;
 }
 
-.chess-piece:selected {
-    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.4), 10, 0, 0, 3);
-    -fx-scale-x: 1.1;
-    -fx-scale-y: 1.1;
+.chess-piece.selected {
+    -fx-effect: dropshadow(gaussian, rgba(46, 125, 50, 0.9), 18, 0.4, 0, 0);
+    -fx-scale-x: 1.08;
+    -fx-scale-y: 1.08;
 }
 
-/* ========== 合法移动标记 ========== */
 .legal-move-indicator {
-    -fx-fill: rgba(211, 47, 47, 0.6);
     -fx-stroke: white;
-    -fx-stroke-width: 1;
+    -fx-stroke-width: 1.5;
 }
 
-/* ========== 滚动条美化 ========== */
+/* 安全移动 - 绿色 */
+.legal-move-indicator.safe-move {
+    -fx-fill: rgba(76, 175, 80, 0.7);
+}
+
+/* 吃子移动 - 橙色 */
+.legal-move-indicator.capture-move {
+    -fx-fill: rgba(255, 152, 0, 0.7);
+}
+
+/* 禁手（送将）- 红色 */
+.illegal-move-indicator {
+    -fx-fill: rgba(220, 53, 69, 0.6);
+    -fx-stroke: rgba(220, 53, 69, 0.9);
+    -fx-stroke-width: 2;
+}
+
 .scroll-bar .thumb {
-    -fx-background-color: #c5cae9;
-    -fx-background-radius: 10;
-}
+    -fx-background-color: -color-base-3;
+    }
 .scroll-bar .thumb:hover {
-    -fx-background-color: #7986cb;
+    -fx-background-color: -color-base-5;
 }
 
-/* ========== 回放模式导航 ========== */
 .replay-nav {
     -fx-padding: 10 0;
-    -fx-border-color: #e0e6ed;
+    -fx-border-color: -color-border-default;
     -fx-border-width: 0 0 1 0;
 }
 
 .nav-button {
     -fx-min-width: 40;
     -fx-min-height: 40;
-    -fx-font-size: 16px;
-    -fx-background-color: #ecf0f1;
-    -fx-background-radius: 20;
     -fx-cursor: hand;
-    -fx-transition: all 0.2s ease;
 }
 
 .nav-button:hover {
-    -fx-background-color: #3f51b5;
-    -fx-text-fill: white;
+    -fx-background-color: -color-accent-emphasis;
+    -fx-text-fill: -color-fg-emphasis;
 }
 
 .nav-button:disabled {
@@ -159,59 +140,41 @@
 }
 
 .replay-progress {
-    -fx-font-size: 14px;
     -fx-font-weight: bold;
-    -fx-text-fill: #2c3e50;
+    -fx-text-fill: -color-fg-default;
     -fx-min-width: 60;
     -fx-alignment: center;
 }
 
-/* ========== 返回按钮 ========== */
 .back-button {
-    -fx-pref-width: 240;
-    -fx-pref-height: 40;
-    -fx-font-size: 15px;
+    -fx-pref-width: 100;
+    -fx-max-width: 120;
     -fx-font-weight: bold;
-    -fx-background-color: #6c757d;
-    -fx-text-fill: white;
-    -fx-background-radius: 20;
-    -fx-cursor: hand;
-    -fx-transition: all 0.2s ease;
 }
 
-.back-button:hover {
-    -fx-background-color: #5a6268;
-    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.2), 8, 0, 0, 3);
-}
-
-/* ========== 回放模式标题样式 ========== */
 .history-title.replay-mode {
-    -fx-text-fill: #6c757d;
+    -fx-text-fill: -color-fg-muted;
 }
 
-/* ========== 禁用状态的工具按钮 ========== */
 .tool-button:disabled {
     -fx-opacity: 0.4;
-    -fx-background-color: #9e9e9e;
+    -fx-background-color: -color-base-5;
     -fx-cursor: default;
 }
 
-/* ========== 历史表头 ========== */
 .history-header {
-    -fx-background-color: #e3e8f0;
-    -fx-background-radius: 8;
-    -fx-padding: 8 5;
+    -fx-background-color: -color-bg-inset;
+        -fx-padding: 8 5;
     -fx-spacing: 5;
 }
 
 .header-cell {
     -fx-font-size: 12px;
     -fx-font-weight: bold;
-    -fx-text-fill: #6c757d;
+    -fx-text-fill: -color-fg-muted;
     -fx-alignment: center;
 }
 
-/* ========== 历史记录滚动区 ========== */
 .history-scroll {
     -fx-background-color: transparent;
 }
@@ -223,7 +186,6 @@
     -fx-padding: 5 0;
 }
 
-/* ========== 回合行 ========== */
 .history-row {
     -fx-spacing: 5;
     -fx-alignment: center-left;
@@ -231,43 +193,40 @@
 
 .round-number {
     -fx-min-width: 40;
-    -fx-font-size: 12px;
-    -fx-text-fill: #6c757d;
+    -fx-font-size: 15px;
+    -fx-text-fill: -color-fg-muted;
     -fx-alignment: center;
 }
 
-/* ========== 走棋按钮（单步） ========== */
 .move-button {
     -fx-min-width: 85;
     -fx-max-width: 85;
     -fx-pref-height: 32;
     -fx-font-size: 13px;
     -fx-font-weight: bold;
-    -fx-background-color: white;
-    -fx-background-radius: 6;
-    -fx-border-color: #e0e6ed;
+    -fx-background-color: -color-bg-default;
+        -fx-border-color: -color-border-default;
     -fx-border-width: 1;
-    -fx-border-radius: 6;
-    -fx-cursor: hand;
+        -fx-cursor: hand;
 }
 
 .move-button:hover {
-    -fx-background-color: #f0f4ff;
-    -fx-border-color: #3f51b5;
+    -fx-background-color: -color-accent-subtle;
+    -fx-border-color: -color-accent-emphasis;
 }
 
 .move-button.selected {
-    -fx-background-color: #e3f2fd;
-    -fx-border-color: #2196f3;
+    -fx-background-color: -color-accent-muted;
+    -fx-border-color: -color-accent-5;
     -fx-border-width: 2;
 }
 
 .move-button.red {
-    -fx-text-fill: #c62828;
+    -fx-text-fill: -color-danger-emphasis;
 }
 
 .move-button.black {
-    -fx-text-fill: #1565c0;
+    -fx-text-fill: -color-accent-emphasis;
 }
 
 /* 空占位（黑方还未走时） */
@@ -275,4 +234,84 @@
     -fx-min-width: 85;
     -fx-max-width: 85;
     -fx-pref-height: 32;
+}
+
+.right-panel {
+    -fx-min-width: 280;
+    -fx-max-width: 320;
+}
+
+.player-panel {
+    -fx-background-color: -color-bg-overlay;
+    -fx-border-color: -color-border-default;
+    -fx-border-width: 1;
+    -fx-effect: dropshadow(gaussian, -color-shadow-default, 5, 0, 0, 2);
+}
+
+.player-panel.current-player {
+    -fx-border-color: -color-accent-emphasis;
+    -fx-border-width: 2;
+}
+
+.player-panel.active-turn {
+    -fx-background-color: -color-accent-subtle;
+    -fx-border-color: -color-accent-emphasis;
+    -fx-border-width: 2;
+}
+
+/* 红方面板 */
+.red-player-panel {
+    -fx-border-left-color: -color-danger-emphasis;
+    -fx-border-left-width: 4;
+}
+
+.red-player-panel.active-turn {
+    -fx-background-color: rgba(220, 53, 69, 0.1);
+}
+
+/* 黑方面板 */
+.black-player-panel {
+    -fx-border-left-color: -color-accent-emphasis;
+    -fx-border-left-width: 4;
+}
+
+.black-player-panel.active-turn {
+    -fx-background-color: rgba(46, 125, 50, 0.1);
+}
+
+/* 玩家阵营标签 */
+.player-side-label {
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+}
+
+.player-side-label.red-side {
+    -fx-text-fill: -color-danger-emphasis;
+}
+
+.player-side-label.black-side {
+    -fx-text-fill: -color-fg-default;
+}
+
+/* 玩家名称 */
+.player-name {
+    -fx-font-size: 18px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -color-fg-default;
+}
+
+/* 红方玩家名称 - 红色 */
+.player-name.red-player-name {
+    -fx-text-fill: -color-danger-emphasis;
+}
+
+/* 黑方玩家名称 - 默认颜色 */
+.player-name.black-player-name {
+    -fx-text-fill: -color-fg-default;
+}
+
+/* 玩家状态 */
+.player-status {
+    -fx-font-size: 12px;
+    -fx-text-fill: -color-fg-muted;
 }

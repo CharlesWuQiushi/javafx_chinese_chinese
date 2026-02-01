@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<HBox xmlns="http://javafx.com/javafx/25"
+    xmlns:fx="http://javafx.com/fxml/1"
+    fx:controller="ui.GameLobbyController2"
+    styleClass="lobby-root"
+    spacing="0">
+
+    <VBox fx:id="leftPane" spacing="10" HBox.hgrow="ALWAYS" styleClass="lobby-left">
+        <padding>
+            <Insets top="14" right="14" bottom="14" left="14" />
+        </padding>
+    </VBox>
+
+    <VBox fx:id="rightPane" minWidth="320" prefWidth="380" maxWidth="450" spacing="12"
+        styleClass="lobby-right">
+        <padding>
+            <Insets top="14" right="14" bottom="14" left="14" />
+        </padding>
+
+        <HBox alignment="CENTER_RIGHT">
+            <MenuButton fx:id="userMenu" text="未登录">
+                <items>
+                    <MenuItem fx:id="menuLogout" text="注销" onAction="#onLogout" />
+                </items>
+            </MenuButton>
+        </HBox>
+
+        <HBox spacing="8" alignment="CENTER_LEFT">
+            <ToggleButton fx:id="tabHistory" text="对局记录" onAction="#onTabChanged" />
+            <ToggleButton fx:id="tabNewGame" text="活跃对局" onAction="#onTabChanged" />
+        </HBox>
+
+        <Separator />
+
+        <VBox fx:id="historyTools" spacing="8" visible="true" managed="true">
+            <Label text="对手筛选" styleClass="text-muted" />
+            <TextField fx:id="historySearchUser" promptText="输入对手用户名并回车搜索" onAction="#onHistorySearch" />
+        </VBox>
+
+        <VBox fx:id="newGameTools" spacing="8" visible="false" managed="false">
+            <Button fx:id="btnCreateNewGame" text="+ 新建对局" onAction="#onCreateNewGame" />
+            <Label text="邀请对手（可选）" styleClass="text-muted" />
+            <TextField fx:id="inviteUsernameField" promptText="对手用户名" />
+        </VBox>
+
+        <ScrollPane fx:id="listScroll" fitToWidth="true" VBox.vgrow="ALWAYS">
+            <VBox fx:id="sessionCardList" spacing="10" />
+        </ScrollPane>
+
+        <VBox fx:id="emptyState" alignment="CENTER" spacing="8" visible="false" managed="false">
+            <Label fx:id="emptyStateText" text="暂无内容" styleClass="text-muted" />
+        </VBox>
+
+        <HBox fx:id="paginationBar" alignment="CENTER" spacing="8" visible="true" managed="true">
+            <Label fx:id="paginationLabel" text="" styleClass="text-muted" />
+            <Region HBox.hgrow="ALWAYS" />
+            <Button text="◀" onAction="#onPagePrev" />
+            <Button text="▶" onAction="#onPageNext" />
+        </HBox>
+    </VBox>
+</HBox>

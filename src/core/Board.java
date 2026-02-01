@@ -1,6 +1,7 @@
 package core;
 
 import java.util.ArrayList;
+import java.util.List;
 
 public class Board {
     final public static int WIDTH = 9;
@@ -11,17 +12,15 @@ public class Board {
     final public static int PALACE_HEIGHT = 3;
     final public static int PIECES_PER_SIDE = 16;
 
-    // 使用 FENCode 中已经初始化好的常量，避免循环依赖
     public static FENCode INITIAL_CODE = FENCode.INITIAL_CODE;
 
     protected PieceOnBoard[][] board;
     protected PieceOnBoard[] redOnBoards, blackOnBoards;
     protected FENCode code;
 
-    private boolean locked = false;
-    private Move enforcedMove = null;
-    private PieceOnBoard enforcedCaptured = null;
-
+    private int locked = 0;
+    private List<Move> enforcedMove = new ArrayList<>();
+    private List<PieceOnBoard> enforcedCaptured = new ArrayList<>();
 
     public Board () {
         this.board = new PieceOnBoard[WIDTH][HEIGHT];
@@ -49,7 +48,6 @@ public class Board {
         this.code = board.code;
     }
     public Board (FENCode fen) {
-        // 必须先初始化数组，否则 decodeToBoard 会报 NullPointerException
         this.board = new PieceOnBoard[WIDTH][HEIGHT];
         this.blackOnBoards = new PieceOnBoard[PIECES_PER_SIDE];
         this.redOnBoards = new PieceOnBoard[PIECES_PER_SIDE];
@@ -131,6 +129,43 @@ public class Board {
         return inPalaceBounds (side, new Location (x, y));
     }
 
+    public boolean isValidAsInitial (Side sideToMove) {
+        var redGenerals = findLocation(General.$, Side.RED);
+        var blackGenerals = findLocation(General.$, Side.BLACK);
+        if (redGenerals.size () != 1 || blackGenerals.size () != 1)
+            return false; // 将呢？
+
+        var redGeneralPos = redGenerals.get(0);
+        var blackGeneralPos = blackGenerals.get(0);
+        if (!inPalaceBounds(Side.RED, redGeneralPos) 
+            || !inPalaceBounds(Side.BLACK, blackGeneralPos))
+            return false; // 将不在宫里？
+        
+        if (General.$.legalDests(at (redGeneralPos)).contains(blackGeneralPos))
+            return false; // 将帅对脸。
+        
+        var advisors = findLocation (Advisor.$, Side.RED);
+        for (var advPos : advisors)
+            if (!inPalaceBounds (Side.RED, advPos))
+                return false;
+        advisors = findLocation (Advisor.$, Side.BLACK);
+        for (var advPos : advisors)
+            if (!inPalaceBounds (Side.BLACK, advPos))
+                return false; // 仕不在宫里？
+        
+        var elephants = findLocation (Elephant.$, Side.RED);
+        for (var elePos : elephants)
+            if (!inSideBounds (Side.RED, elePos))
+                return false;
+        elephants = findLocation (Elephant.$, Side.BLACK);
+        for (var elePos : elephants)
+            if (!inSideBounds (Side.BLACK, elePos))
+                return false; // 相不在本方？
+
+        return !Verdict.isStale(this, sideToMove)
+            && !Verdict.isOnCheck (this, sideToMove.opposite());
+    }
+
     public ArrayList<MoveOnBoard> legalMoves () {
         var moves = new ArrayList<MoveOnBoard>();
         for (var row : board)
@@ -144,7 +179,7 @@ public class Board {
     }
 
     public MoveOnBoardNotated move (MoveOnBoard mob) {
-        if (locked) {
+        if (locked > 0) {
             throw new IllegalStateException ("Board is locked due to an enforced move. Withdraw the enforced move first.");
         }
         if (mob.boardCode != code) {
@@ -181,26 +216,22 @@ public class Board {
         if (move.piece != pob) {
             throw new IllegalArgumentException ("Move piece does not match the piece on board.");
         }
-        locked = true;
-        enforcedMove = move;
-        enforcedCaptured = move (fx, fy, tx, ty);
+        locked++;
+        enforcedMove.add (move);
+        enforcedCaptured.add (move (fx, fy, tx, ty));
     }
     protected void withdrawEnforcedMove () {
-        if (enforcedMove == null) {
+        if (enforcedMove.isEmpty()) {
             throw new IllegalStateException ("No enforced move to withdraw.");
         }
-        var fx = enforcedMove.from.x;
-        var fy = enforcedMove.from.y;
-        var tx = enforcedMove.to.x;
-        var ty = enforcedMove.to.y;
-        move (tx, ty, fx, fy);
-        if (enforcedCaptured != null) {
-            enforcedCaptured.alive = true;
-            board[tx][ty] = enforcedCaptured;
+        Move m = enforcedMove.removeLast();
+        PieceOnBoard captured = enforcedCaptured.removeLast();
+        move (m.to.x, m.to.y, m.from.x, m.from.y);
+        if (captured != null) {
+            captured.alive = true;
+            board[m.to.x][m.to.y] = captured;
         }
-        locked = false;
-        enforcedMove = null;
-        enforcedCaptured = null;
+        locked--;
     }
 
     public Board clone () {

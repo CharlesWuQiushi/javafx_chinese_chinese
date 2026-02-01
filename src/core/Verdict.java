@@ -6,7 +6,7 @@ public enum Verdict {
 	CHECKMATE("将死", true, true),
 	STALEMATE("困毙", true, false),
 	SUICIDE("自杀", true, false),
-	PERPETUAL_CHECK("长打", true, false);
+	THREEFOLD_REPETITION("长打", true, false);
 
 	public final String readable;
 	public final boolean isTerminal;
@@ -23,35 +23,40 @@ public enum Verdict {
 	}
 
 	public static Verdict evaluate (Board board, Move move) {
+		Verdict result;
+		Side side = move.piece.side, oppSide = side.opposite();
 		board.enforcedMove(move);
-		Side side = move.piece.side;
-		if (isSuicide(board, move)){
-			return SUICIDE;
-		} else if (isCheck(board, side)) {
-			return isStalemate(board, side.opposite()) ? CHECKMATE : CHECK;
+		if (isOnCheck(board, side)){
+			result = SUICIDE;
+		} else if (isOnCheck(board, oppSide)) {
+			result = isStale (board, oppSide) ? CHECKMATE : CHECK;
 		} else {
-			return isStalemate(board, side.opposite()) ? STALEMATE : ONGOING;
+			result = isStale (board, oppSide) ? STALEMATE : ONGOING;
 		}
+		board.withdrawEnforcedMove();
+		return result;
 	}
 
-	public static boolean isStalemate (Board board, Side side) { // side使得对方无合法走法。
-		var oppPobs = board.getOnBoardPieces(side.opposite());
-		for (var pob : oppPobs) {
+	public static boolean isStale (Board board, Side side) {
+		var pobs = board.getOnBoardPieces(side);
+		for (var pob : pobs) {
 			var dests =	pob.legalDests ();
 			for (var d : dests) {
-				if (isSuicide(board, new Move (pob, d)))
-					continue;
-				return false;
+				boolean result;
+				board.enforcedMove(new Move (pob, d));
+				result = isOnCheck (board, side);
+				board.withdrawEnforcedMove();
+				if (!result) return false;
 			}
 		}
 		return true;
 	}
-	public static boolean isCheck (Board board, Side side) { // side对对方造成将军。
+	public static boolean isOnCheck (Board board, Side side) {
 		Side oppSide = side.opposite();
-		var locs = board.findLocation(General.$, oppSide);
+		var locs = board.findLocation(General.$, side);
 		if (locs.isEmpty()) return false;
 		var loc = locs.get(0);
-		var pobs = board.getOnBoardPieces(side);
+		var pobs = board.getOnBoardPieces(oppSide);
 		for (var pob : pobs) {
 			var dests =	pob.legalDests ();
 			for (var d : dests)
@@ -59,11 +64,5 @@ public enum Verdict {
 					return true;
 		}
 		return false;
-	}
-	public static boolean isSuicide (Board board, Move move) {
-		board.enforcedMove(move);
-		boolean result = isCheck (board, move.piece.side.opposite());
-		board.withdrawEnforcedMove();
-		return result;
 	}
 }

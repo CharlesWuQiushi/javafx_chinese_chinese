@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<VBox xmlns="http://javafx.com/javafx/25"
+      xmlns:fx="http://javafx.com/fxml/1"
+      fx:id="root"
+      fx:controller="ui.components.ModernDialog"
+      styleClass="modern-dialog"
+      spacing="16"
+      alignment="CENTER"
+      minWidth="360"
+      maxWidth="480">
+
+    <padding>
+        <Insets top="24" right="28" bottom="24" left="28"/>
+    </padding>
+
+    <HBox fx:id="headerBox" spacing="12" alignment="CENTER_LEFT">
+        <Label fx:id="iconLabel" styleClass="dialog-icon"/>
+        <Label fx:id="titleLabel" styleClass="title-3" wrapText="true"/>
+    </HBox>
+
+    <Label fx:id="messageLabel" styleClass="text" wrapText="true" maxWidth="420"/>
+
+    <VBox fx:id="contentArea" spacing="10"/>
+
+    <HBox fx:id="buttonBar" spacing="12" alignment="CENTER_RIGHT">
+        <padding>
+            <Insets top="8"/>
+        </padding>
+        <Button fx:id="secondaryButton" styleClass="button-outlined" visible="false" managed="false"/>
+        <Button fx:id="primaryButton" styleClass="accent"/>
+    </HBox>
+
+</VBox>

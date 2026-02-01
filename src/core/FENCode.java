@@ -6,14 +6,20 @@ public class FENCode {
     private String data;
     private static final String INITIAL_FEN_STRING = 
         "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR w - - 0 1";
+    private static final String INITIAL_FEN_STRING_BLACK_FIRST = 
+        "rnbakabnr/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR b - - 0 1";
     private static final String EMPTY_FEN_STRING = 
         "9/9/9/9/9/9/9/9/9/9 w - - 0 1";
     public static FENCode INITIAL_CODE;
+    public static FENCode INITIAL_CODE_BLACK_FIRST;
     public static FENCode EMPTY_CODE;
     
     static {
         INITIAL_CODE = new FENCode();
         INITIAL_CODE.data = INITIAL_FEN_STRING;
+        
+        INITIAL_CODE_BLACK_FIRST = new FENCode();
+        INITIAL_CODE_BLACK_FIRST.data = INITIAL_FEN_STRING_BLACK_FIRST;
         
         EMPTY_CODE = new FENCode();
         EMPTY_CODE.data = EMPTY_FEN_STRING;
@@ -37,6 +43,9 @@ public class FENCode {
 
     public FENCode (Board b) {
         this (b, Side.RED, 0);
+    }
+    public FENCode (Board b, Side sideToMove) {
+        this (b, sideToMove, 0);
     }
     public FENCode (Board b, Side sideToMove, int halfMoveNumber) {
         StringBuilder sb = new StringBuilder();
@@ -77,29 +86,66 @@ public class FENCode {
     public String toString () {
         return data;
     }
+    public String toStringLayoutOnly () {
+        return data.split(" ")[0] + " " + (data.split(" ")[1]);
+    }
+    public String toStringLayoutOnly (Side sideToMove) {
+        return data.split(" ")[0] + " " + (sideToMove == Side.RED ? "w" : "b");
+    }
+
+    public void fixSide (Side sideToMove) {
+        var parts = data.split (" ");
+        if (parts.length >= 2) {
+            parts[1] = sideToMove == Side.RED ? "w" : "b";
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < parts.length; i++) {
+                sb.append (parts[i]);
+                if (i != parts.length - 1)
+                    sb.append (" ");
+            }
+            data = sb.toString();
+        }
+    }
 
     public void decodeToBoard (Board board) {
         if (board == null)
             throw new IllegalArgumentException ("Board cannot be null.");
-        var rows = data.split ("/");
+        
+        // 先清空棋盘
+        for (int x = 0; x < Board.WIDTH; x++) {
+            for (int y = 0; y < Board.HEIGHT; y++) {
+                board.getBoard()[x][y] = null;
+            }
+        }
+        
+        // 分离棋盘部分（FEN 格式: 棋盘 走子方 ... ）
+        String boardPart = data.split(" ")[0];
+        var rows = boardPart.split("/");
+        
         PieceOnBoard[] redOnBoards = board.redOnBoards;
         PieceOnBoard[] blackOnBoards = board.blackOnBoards;
+        // 清空棋子数组
+        for (int i = 0; i < redOnBoards.length; i++) redOnBoards[i] = null;
+        for (int i = 0; i < blackOnBoards.length; i++) blackOnBoards[i] = null;
+        
         int rcnt = 0, bcnt = 0;
-        for (int y = 0; y < Board.HEIGHT; y++) {
+        for (int y = 0; y < Board.HEIGHT && y < rows.length; y++) {
             int x = 0;
             for (char c : rows[y].toCharArray()) {
                 if (Character.isDigit(c)) {
                     x += Integer.parseInt(c + "");
                 } else if (Character.isLetter(c)) {
                     PieceOnSide pos = decodePiece (c);
-                    if (pos != null) {
+                    if (pos != null && x < Board.WIDTH) {
                         board.getBoard()[x][y] = new PieceOnBoard (
                             board, pos.T, pos.getSide(), x, y
                         );
                         if (pos.getSide() == Side.RED) {
-                            redOnBoards[rcnt++] = board.getBoard()[x][y];
+                            if (rcnt < redOnBoards.length)
+                                redOnBoards[rcnt++] = board.getBoard()[x][y];
                         } else {
-                            blackOnBoards[bcnt++] = board.getBoard()[x][y];
+                            if (bcnt < blackOnBoards.length)
+                                blackOnBoards[bcnt++] = board.getBoard()[x][y];
                         }
                     }
                     x++;
@@ -143,14 +189,18 @@ public class FENCode {
             // 使用硬编码值 9，避免引用 Board.WIDTH 导致循环依赖
             if (x != 9) return false;
         }
-        for (char c = 'a'; c <= 'z'; c++) {
+        for (char c = 'A'; c <= 'z'; c++) {
+            if (!Character.isLetter(c)) continue;
             PieceOnSide pos = decodePiece (c);
-            if (pos == null) continue;
+            int cnt = count[Character.isUpperCase (c) ? c - 'A' + 26 : c - 'a'];
+            if (pos == null) {
+                if (cnt == 0) continue;
+                else return false;
+            }
             int cps = pos.T.COUNT_PER_SIDE;
-            if (count[Character.isUpperCase (c) ? c - 'A' + 26 : c - 'a'] > cps)
-                return false;
+            if (cnt > cps) return false;
         }
-        if (args.length != 5) return false;
+        if (args.length != 6) return false;
         if (args[1].length() != 1 || !("wbr".contains (args[1])))
             return false;
         return true;

@@ -6,31 +6,36 @@ import client.ServerConfig;
 import client.TcpClient;
 import javafx.application.Application;
 import javafx.application.Platform;
+import javafx.beans.value.ChangeListener;
 import javafx.fxml.FXMLLoader;
+import javafx.geometry.Pos;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
+import javafx.scene.layout.StackPane;
 import javafx.stage.Stage;
+import ui.components.ModernDialog;
 
 import java.net.URL;
+import java.util.Random;
 
-/**
- * 主应用入口 - 管理全局状态和场景切换
- */
 public class Main extends Application {
 
-    // ==================== 场景定义 ====================
+    private static final String GLOBAL_THEME_CSS = "/ui/resources/atlanta-nord-light.css";
+    private static final String[] BACKGROUND_IMAGES = {
+            "/ui/resources/img/BG1.jpg",
+            "/ui/resources/img/BG2.jpg",
+            "/ui/resources/img/BG3.jpg"
+    };
 
-    /**
-     * 应用中所有场景的统一定义
-     */
+    // 启动时随机选择背景图片
+    private static Image backgroundImage;
+
     public enum AppScene {
         WELCOME("中国象棋", "/ui/resources/welcome.fxml", "/ui/resources/welcome.css"),
-        GAME_LOBBY("中国象棋 - 游戏大厅", "/ui/resources/GameLobby.fxml", "/ui/resources/GameLobby.css"),
-        CHESSBOARD("中国象棋 - 对局中", "/ui/resources/Chessboard.fxml", "/ui/resources/chessboard.css"),
-        
-        // 已废弃 - 保留兼容性（重定向到 WELCOME）
-        @Deprecated LOGIN("用户登录", "/ui/resources/welcome.fxml", "/ui/resources/welcome.css"),
-        @Deprecated REGISTER("用户注册", "/ui/resources/welcome.fxml", "/ui/resources/welcome.css");
+        GAME_LOBBY("中国象棋 - 游戏大厅", "/ui/resources/GameLobby2.fxml", "/ui/resources/GameLobby.css"),
+        CHESSBOARD("中国象棋 - 对局中", "/ui/resources/Chessboard2.fxml", "/ui/resources/chessboard.css");
 
         public final String title;
         public final String fxmlPath;
@@ -43,8 +48,6 @@ public class Main extends Application {
         }
     }
 
-    // ==================== 全局状态 ====================
-
     private static Stage primaryStage;
     private static ClientUser currentUser;
     private static TcpClient tcpClient;
@@ -55,8 +58,52 @@ public class Main extends Application {
         primaryStage = stage;
         httpsClient = new HttpsClient(ServerConfig.getHost(), ServerConfig.getHttpsPort());
         primaryStage.setOnCloseRequest(event -> shutdownClients());
-        // 直接启动欢迎界面
+        // 随机选择背景图片
+        loadRandomBackground();
         switchTo(AppScene.WELCOME);
+    }
+
+    private static void loadRandomBackground() {
+        Random random = new Random();
+        int index = random.nextInt(BACKGROUND_IMAGES.length);
+        String bgPath = BACKGROUND_IMAGES[index];
+        URL bgUrl = Main.class.getResource(bgPath);
+        if (bgUrl != null) {
+            backgroundImage = new Image(bgUrl.toExternalForm());
+            System.out.println("加载背景图片: " + bgPath);
+        }
+    }
+
+    private static ImageView createBackgroundImageView(double width, double height) {
+        if (backgroundImage == null)
+            return null;
+
+        ImageView bgView = new ImageView(backgroundImage);
+        bgView.setPreserveRatio(true);
+        bgView.setSmooth(true);
+
+        // 初始调整
+        adjustBackgroundSize(bgView, width, height);
+
+        return bgView;
+    }
+
+    private static void adjustBackgroundSize(ImageView bgView, double containerWidth, double containerHeight) {
+        if (bgView == null || backgroundImage == null)
+            return;
+
+        double imgWidth = backgroundImage.getWidth();
+        double imgHeight = backgroundImage.getHeight();
+
+        if (imgWidth <= 0 || imgHeight <= 0)
+            return;
+
+        double scaleX = containerWidth / imgWidth;
+        double scaleY = containerHeight / imgHeight;
+        double scale = Math.max(scaleX, scaleY);
+
+        bgView.setFitWidth(imgWidth * scale);
+        bgView.setFitHeight(imgHeight * scale);
     }
 
     @Override
@@ -64,35 +111,47 @@ public class Main extends Application {
         shutdownClients();
     }
 
-    // ==================== 统一场景切换 ====================
-
-    /**
-     * 切换到指定场景（使用默认标题）
-     * @param scene 目标场景
-     */
     public static void switchTo(AppScene scene) {
         switchTo(scene, scene.title);
     }
 
-    /**
-     * 切换到指定场景（使用自定义标题）
-     * @param scene 目标场景
-     * @param title 自定义标题
-     */
     public static void switchTo(AppScene scene, String title) {
         try {
-            // 加载 FXML
             FXMLLoader loader = new FXMLLoader(Main.class.getResource(scene.fxmlPath));
             Parent root = loader.load();
 
-            Scene fxScene = new Scene(root, 1000, 650);
+            StackPane rootWithBackground = new StackPane();
+            rootWithBackground.setAlignment(Pos.CENTER);
 
-            // 加载 CSS
+            ImageView bgView = createBackgroundImageView(1000, 650);
+            if (bgView != null) {
+                rootWithBackground.getChildren().add(bgView);
+            }
+
+            root.setStyle("-fx-background-color: rgba(250, 250, 252, 0.5);");
+            rootWithBackground.getChildren().add(root);
+
+            Scene fxScene = new Scene(rootWithBackground, 1000, 650);
+
+            URL globalCss = Main.class.getResource(GLOBAL_THEME_CSS);
+            if (globalCss != null) {
+                fxScene.getStylesheets().add(globalCss.toExternalForm());
+            }
+
             if (scene.cssPath != null) {
-                URL css = Main.class.getResource(scene.cssPath);
-                if (css != null) {
-                    fxScene.getStylesheets().add(css.toExternalForm());
+                URL pageCss = Main.class.getResource(scene.cssPath);
+                if (pageCss != null) {
+                    fxScene.getStylesheets().add(pageCss.toExternalForm());
                 }
+            }
+
+            if (bgView != null) {
+                final ImageView finalBgView = bgView;
+                ChangeListener<Number> sizeListener = (obs, oldVal, newVal) -> {
+                    adjustBackgroundSize(finalBgView, fxScene.getWidth(), fxScene.getHeight());
+                };
+                fxScene.widthProperty().addListener(sizeListener);
+                fxScene.heightProperty().addListener(sizeListener);
             }
 
             primaryStage.setScene(fxScene);
@@ -104,50 +163,6 @@ public class Main extends Application {
             ModernDialog.showError(primaryStage, "页面加载失败", e.getMessage());
         }
     }
-
-    /**
-     * @deprecated 请使用 {@link #switchTo(AppScene)} 或 {@link #switchTo(AppScene, String)}
-     */
-    @Deprecated
-    public static void showWelcome() {
-        switchTo(AppScene.WELCOME);
-    }
-
-    /**
-     * @deprecated 请使用 {@link #switchTo(AppScene)} 或 {@link #switchTo(AppScene, String)}
-     */
-    @Deprecated
-    public static void switchScene(String fxmlPath, String title) {
-        // 兼容旧调用，映射到新接口
-        AppScene scene = mapPathToScene(fxmlPath);
-        if (scene != null) {
-            switchTo(scene, title);
-        } else {
-            try {
-                FXMLLoader loader = new FXMLLoader(Main.class.getResource(fxmlPath));
-                Parent root = loader.load();
-                Scene fxScene = new Scene(root);
-                primaryStage.setScene(fxScene);
-                primaryStage.setTitle(title);
-                primaryStage.show();
-            } catch (Exception e) {
-                e.printStackTrace();
-                ModernDialog.showError(primaryStage, "页面加载失败", e.getMessage());
-            }
-        }
-    }
-
-    private static AppScene mapPathToScene(String fxmlPath) {
-        if (fxmlPath == null) return null;
-        if (fxmlPath.contains("welcome")) return AppScene.WELCOME;
-        if (fxmlPath.contains("login")) return AppScene.LOGIN;
-        if (fxmlPath.contains("register")) return AppScene.REGISTER;
-        if (fxmlPath.contains("GameLobby")) return AppScene.GAME_LOBBY;
-        if (fxmlPath.contains("Chessboard")) return AppScene.CHESSBOARD;
-        return null;
-    }
-
-    // ==================== Getter/Setter ====================
 
     public static Stage getPrimaryStage() {
         return primaryStage;

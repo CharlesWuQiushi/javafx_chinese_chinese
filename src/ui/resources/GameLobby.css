@@ -1,152 +1,35 @@
-/* 全局变量 */
-* {
-    -fx-primary-color: #3f51b5;
-    -fx-success-color: #28a745;
-    -fx-danger-color: #dc3545;
-    -fx-text-dark: #2c3e50;
-    -fx-text-gray: #6c757d;
-    -fx-bg-glass: rgba(255, 255, 255, 0.85);
-}
+@import url("chessboard.css");
 
 .lobby-root {
-    -fx-background-color: #f0f4ff; /* 主背景 */
-    -fx-font-family: "Microsoft YaHei", sans-serif;
+    -fx-background-color: -color-bg-default;
 }
 
-/* === 顶部切换栏 === */
-.toggle-group-container {
-    -fx-background-color: #e9ecef;
-    -fx-background-radius: 20;
-    -fx-padding: 3;
+.lobby-right {
+    -fx-background-color: -color-bg-default;
+    -fx-border-color: -color-border-default;
+    -fx-border-width: 0 0 0 1;
 }
 
-.toggle-btn {
+/* 右侧列表卡片容器 */
+.session-card {
+    -fx-background-color: -color-bg-subtle;
+    -fx-border-color: -color-border-default;
+}
+
+.session-card:hover {
+    -fx-background-color: -color-bg-inset;
+}
+
+.game-pane {
     -fx-background-color: transparent;
-    -fx-text-fill: -fx-text-gray;
-    -fx-font-size: 14px;
-    -fx-font-weight: bold;
-    -fx-padding: 8 24;
-    -fx-background-radius: 18;
-    -fx-cursor: hand;
-    -fx-transition: all 0.2s;
 }
 
-.toggle-btn:selected {
-    -fx-background-color: -fx-primary-color;
-    -fx-text-fill: white;
-    -fx-effect: dropshadow(gaussian, rgba(63, 81, 181, 0.3), 8, 0, 0, 2);
+/* ========== 对话框样式 ========== */
+.dialog-pane {
+    -fx-padding: 20;
+    -fx-background-color: -color-bg-default;
 }
 
-.toggle-btn:hover:!selected {
-    -fx-background-color: rgba(0,0,0,0.05);
+.dialog-pane > .content {
+    -fx-padding: 10 0;
 }
-
-/* === 通用视图样式 === */
-.view-title {
-    -fx-font-size: 24px;
-    -fx-font-weight: bold;
-    -fx-text-fill: -fx-text-dark;
-}
-
-.search-box {
-    -fx-background-color: white;
-    -fx-background-radius: 8;
-    -fx-padding: 2;
-    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.05), 5, 0, 0, 1);
-}
-
-.search-input, .search-date {
-    -fx-background-color: transparent;
-    -fx-border-width: 0;
-    -fx-prompt-text-fill: #adb5bd;
-}
-
-.search-btn {
-    -fx-background-color: transparent;
-    -fx-cursor: hand;
-}
-.search-btn:hover { -fx-scale-x: 1.05; -fx-scale-y: 1.05; }
-
-/* 放大镜图标模拟 */
-.icon-search {
-    -fx-background-color: -fx-text-gray;
-    -fx-shape: "M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 3 16 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z";
-    -fx-min-width: 16; -fx-min-height: 16;
-    -fx-max-width: 16; -fx-max-height: 16;
-}
-
-/* === 列表容器 (玻璃拟态) === */
-.list-container {
-    -fx-padding: 5;
-}
-
-.list-item {
-    -fx-background-color: -fx-bg-glass;
-    -fx-background-radius: 8;
-    -fx-border-color: #e9ecef;
-    -fx-border-width: 1;
-    -fx-border-radius: 8;
-    -fx-padding: 12;
-    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.05), 5, 0, 0, 2);
-    -fx-cursor: hand;
-    -fx-transition: all 0.2s;
-}
-
-.list-item:hover {
-    -fx-background-color: #f8f9fa;
-    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.1), 8, 0, 0, 4);
-    -fx-scale-x: 1.01;
-    -fx-scale-y: 1.01;
-}
-
-.list-item:pressed {
-    -fx-scale-x: 0.99;
-    -fx-scale-y: 0.99;
-}
-
-/* 列表文字样式 */
-.item-id { -fx-text-fill: -fx-text-gray; -fx-font-family: "Consolas", monospace; }
-.item-main { -fx-text-fill: -fx-text-dark; -fx-font-weight: bold; -fx-font-size: 14px; }
-.item-sub { -fx-text-fill: -fx-text-gray; -fx-font-size: 12px; }
-.result-win { -fx-text-fill: -fx-success-color; -fx-font-weight: bold; }
-.result-loss { -fx-text-fill: -fx-danger-color; -fx-font-weight: bold; }
-.result-draw { -fx-text-fill: #ffc107; -fx-font-weight: bold; }
-
-/* === 开始对战视图特有 === */
-.create-game-btn {
-    -fx-background-color: -fx-success-color;
-    -fx-text-fill: white;
-    -fx-font-weight: bold;
-    -fx-background-radius: 6;
-    -fx-cursor: hand;
-}
-.create-game-btn:hover { -fx-background-color: #218838; }
-
-.status-dot {
-    -fx-min-width: 10; -fx-min-height: 10;
-    -fx-background-radius: 5;
-}
-.status-online { -fx-background-color: -fx-success-color; }
-.status-offline { -fx-background-color: #adb5bd; }
-
-/* === 分页 === */
-.pagination-info { -fx-text-fill: -fx-text-gray; }
-
-.page-btn {
-    -fx-background-color: white;
-    -fx-border-color: #dee2e6;
-    -fx-border-radius: 4;
-    -fx-background-radius: 4;
-    -fx-min-width: 32;
-    -fx-cursor: hand;
-}
-.page-btn:hover { -fx-background-color: #e9ecef; }
-.page-btn-active {
-    -fx-background-color: -fx-primary-color;
-    -fx-text-fill: white;
-    -fx-border-color: -fx-primary-color;
-}
-
-/* ScrollPane 隐藏背景 */
-.custom-scroll { -fx-background-color: transparent; }
-.custom-scroll > .viewport { -fx-background-color: transparent; }

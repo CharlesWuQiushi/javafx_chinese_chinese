@@ -1,0 +1,88 @@
+.modern-dialog {
+    -fx-background-color: -color-bg-default;
+    -fx-border-color: -color-border-default;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.25), 24, 0, 0, 8);
+}
+
+
+.dialog-icon {
+    -fx-font-size: 28px;
+    -fx-font-weight: bold;
+    -fx-min-width: 36px;
+    -fx-min-height: 36px;
+    -fx-alignment: center;
+}
+
+.dialog-info .dialog-icon {
+    -fx-text-fill: -color-accent-emphasis;
+}
+
+.dialog-success .dialog-icon {
+    -fx-text-fill: -color-success-emphasis;
+}
+
+.dialog-warning .dialog-icon {
+    -fx-text-fill: -color-warning-emphasis;
+}
+
+.dialog-error .dialog-icon {
+    -fx-text-fill: -color-danger-emphasis;
+}
+
+.dialog-confirm .dialog-icon {
+    -fx-text-fill: -color-accent-emphasis;
+}
+
+
+.modern-dialog .title-3 {
+    -fx-text-fill: -color-fg-default;
+}
+
+.dialog-error .title-3 {
+    -fx-text-fill: -color-danger-emphasis;
+}
+
+
+.modern-dialog .text {
+    -fx-text-fill: -color-fg-muted;
+    -fx-line-spacing: 2px;
+}
+
+.modern-dialog .text-large {
+    -fx-font-size: 18px;
+}
+
+
+.modern-dialog .button-outlined {
+    -fx-background-color: transparent;
+    -fx-border-color: -color-border-default;
+    -fx-padding: 8 20;
+    -fx-cursor: hand;
+}
+
+.modern-dialog .button-outlined:hover {
+    -fx-background-color: -color-bg-subtle;
+}
+
+.modern-dialog .accent {
+    -fx-background-color: -color-accent-emphasis;
+    -fx-text-fill: -color-fg-default;
+    -fx-padding: 8 20;
+    -fx-cursor: hand;
+}
+
+.modern-dialog .accent:hover {
+    -fx-background-color: -color-accent-muted;
+}
+
+.dialog-error .accent {
+    -fx-background-color: -color-danger-emphasis;
+}
+
+.dialog-error .accent:hover {
+    -fx-background-color: -color-danger-muted;
+}
+
+.modern-dialog .content-area {
+    -fx-padding: 8 0 0 0;
+}

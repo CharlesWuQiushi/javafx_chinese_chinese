@@ -2,7 +2,7 @@ package core;
 
 import java.util.ArrayList;
 
-public class Horse extends Piece {
+public final class Horse extends Piece {
 	private Horse () {
 		super('馬', '傌', 'h', 'H', 2, false);
     }
@@ -24,7 +24,7 @@ public class Horse extends Piece {
 			} else {
 				mid = new Location (pob.x, pob.y + dt[1] / 2);
 			}
-			if (pob.board.inBounds (u, v)
+			if (Board.inBounds (u, v)
 				&& pob.board.at (mid.x, mid.y) == null) {
 				PieceOnBoard p = pob.board.at (u, v);
 				if (p == null || p.getSide() != pob.side) {

@@ -1,72 +1,69 @@
 package ui;
 
+import core.PieceOnSide;
+import core.Side;
 import javafx.scene.image.Image;
-import javafx.scene.media.Media;
+
+import java.net.URL;
+import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * 资源管理器 - 管理游戏图片和音频资源
- * 
- * 使用单例模式，线程安全的 ConcurrentHashMap 存储资源
- */
 public class ResourcesManager {
-    private ResourcesManager() {
-        loadResources();
-    }
 
-    /**
-     * 加载所有资源
-     */
-    public void loadResources() {
-        imgPool.clear();
-        mediaPool.clear();
+	public static final Image ADVISOR_RED = load("pieces/a_r.png");
+	public static final Image ADVISOR_BLACK = load("pieces/a_b.png");
 
-        // 黑方棋子图片
-        imgPool.put(ResID.bE, new Image("/img/qizi/E.png"));
-        imgPool.put(ResID.bD, new Image("/img/qizi/D.png"));
-        imgPool.put(ResID.bC, new Image("/img/qizi/C.png"));
-        imgPool.put(ResID.bB, new Image("/img/qizi/B.png"));
-        imgPool.put(ResID.bA, new Image("/img/qizi/A.png"));
-        imgPool.put(ResID.bG, new Image("/img/qizi/G.png"));
-        imgPool.put(ResID.bF, new Image("/img/qizi/F.png"));
+	public static final Image CANNON_RED = load("pieces/c_r.png");
+	public static final Image CANNON_BLACK = load("pieces/c_b.png");
 
-        // 红方棋子图片
-        imgPool.put(ResID.rE, new Image("/img/qizi/ee.png"));
-        imgPool.put(ResID.rD, new Image("/img/qizi/dd.png"));
-        imgPool.put(ResID.rC, new Image("/img/qizi/cc.png"));
-        imgPool.put(ResID.rB, new Image("/img/qizi/bb.png"));
-        imgPool.put(ResID.rA, new Image("/img/qizi/aa.png"));
-        imgPool.put(ResID.rG, new Image("/img/qizi/gg.png"));
-        imgPool.put(ResID.rF, new Image("/img/qizi/ff.png"));
+	public static final Image CHARIOT_RED = load("pieces/r_r.png");
+	public static final Image CHARIOT_BLACK = load("pieces/r_b.png");
 
-        // 音效资源（如需启用，取消注释并提供音频文件）
-        // mediaPool.put(ResID.MOVE_SOUND, new Media(getClass().getResource("/audio/move.mp3").toExternalForm()));
-        // mediaPool.put(ResID.CAPTURE_SOUND, new Media(getClass().getResource("/audio/capture.mp3").toExternalForm()));
-        // mediaPool.put(ResID.CHECK_SOUND, new Media(getClass().getResource("/audio/check.mp3").toExternalForm()));
-    }
+	public static final Image ELEPHANT_RED = load("pieces/b_r.png");
+	public static final Image ELEPHANT_BLACK = load("pieces/b_b.png");
 
-    /**
-     * 获取图片资源
-     */
-    public Image getImage(ResID id) {
-        return imgPool.get(id);
-    }
+	public static final Image GENERAL_RED = load("pieces/k_r.png");
+	public static final Image GENERAL_BLACK = load("pieces/k_b.png");
 
-    /**
-     * 获取媒体资源
-     */
-    public Media getMedia(ResID id) {
-        return mediaPool.get(id);
-    }
+	public static final Image HORSE_RED = load("pieces/n_r.png");
+	public static final Image HORSE_BLACK = load("pieces/n_b.png");
 
-    /**
-     * 获取单例实例
-     */
-    public static ResourcesManager getInstance() {
-        return INSTANCE;
-    }
+	public static final Image SOLDIER_RED = load("pieces/p_r.png");
+	public static final Image SOLDIER_BLACK = load("pieces/p_b.png");
 
-    private static final ResourcesManager INSTANCE = new ResourcesManager();
-    private final ConcurrentHashMap<ResID, Image> imgPool = new ConcurrentHashMap<>();
-    private final ConcurrentHashMap<ResID, Media> mediaPool = new ConcurrentHashMap<>();
+	public static final Image CHESSBOARD_BG = load("board_new.png");
+
+	private static final Map<String, Image> cache = new ConcurrentHashMap<>();
+
+	private static Image load(String fileName) {
+		String path = "/ui/resources/img/" + fileName;
+		URL url = ResourcesManager.class.getResource(path);
+		if (url == null) {
+			System.err.println("[ResourcesManager] Resource not found: " + path);
+			return null;
+		}
+		return new Image(url.toString());
+	}
+
+	public static Image getImage(PieceOnSide pos) {
+		if (pos == null) return null;
+		String type = pos.getPieceTypeName(); // e.g. "Advisor"
+		Side side = pos.getSide();
+		String key = type + "_" + side.name();
+
+		return cache.computeIfAbsent(key, k -> {
+			switch (type) {
+				case "Advisor": return side == Side.RED ? ADVISOR_RED : ADVISOR_BLACK;
+				case "Cannon": return side == Side.RED ? CANNON_RED : CANNON_BLACK;
+				case "Chariot": return side == Side.RED ? CHARIOT_RED : CHARIOT_BLACK;
+				case "Elephant": return side == Side.RED ? ELEPHANT_RED : ELEPHANT_BLACK;
+				case "General": return side == Side.RED ? GENERAL_RED : GENERAL_BLACK;
+				case "Horse": return side == Side.RED ? HORSE_RED : HORSE_BLACK;
+				case "Soldier": return side == Side.RED ? SOLDIER_RED : SOLDIER_BLACK;
+				default:
+					System.err.println("[ResourcesManager] Unknown piece type: " + type);
+					return null;
+			}
+		});
+	}
 }

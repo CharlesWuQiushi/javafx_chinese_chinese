@@ -51,7 +51,7 @@ public class PieceOnBoard extends PieceOnSide {
     public int getNumberOfFoulOnFile () {
         int result = 0;
         for (int v = 0; v < Board.HEIGHT; ++v) {
-            var p = board.at(v, this.y);
+            var p = board.at(this.x, v);
             if (p != null && p.T == this.T && p.side == this.side)
                 result++;
         }
@@ -60,10 +60,10 @@ public class PieceOnBoard extends PieceOnSide {
     public int getPositionIndexOnFile () {
         int index = -1, count = 0;
         for (int v = 0; v < Board.HEIGHT; ++v) {
-            var p = board.at(v, this.y);
+            var p = board.at(this.x, v);
             if (p != null && p.T == this.T && p.side == this.side) {
                 ++count;
-                if (p.x == this.x)
+                if (p.y == this.y)
                     index = count;
             }
         }

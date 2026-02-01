@@ -51,13 +51,11 @@ public class GameSessionManager {
         return activeSessions.size();
     }
 
-    /** 获取用户当前参与的进行中对局（如果有） */
     public static Session getSessionByUser(UUID userId) {
         UUID sessionId = userToSession.get(userId);
         return (sessionId != null) ? activeSessions.get(sessionId) : null;
     }
 
-    /** 检查用户是否在进行中的对局 */
     public static boolean isUserInGame(UUID userId) {
         return userToSession.containsKey(userId);
     }

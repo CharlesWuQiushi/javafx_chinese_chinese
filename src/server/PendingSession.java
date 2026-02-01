@@ -6,15 +6,10 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.SynchronousQueue;
-import java.util.concurrent.atomic.AtomicReference;
-
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import core.FENCode;
 import core.Side;
-import io.netty.util.internal.ConcurrentSet;
 import session.Session;
 
 import static server.JsonHelpers.*;
@@ -32,8 +27,9 @@ public class PendingSession {
     protected final Side creatorSide;
     protected final FENCode initialLayout;
     protected final boolean isTimed;
-    protected final int durationPerSide;   // 每方时间（秒）
-    protected final int durationPerMove;   // 每步时间（秒）
+    protected final int durationPerSide;
+    protected final int durationPerMove;
+    protected final boolean isRedFirst;
     
     protected UUID targetId;
     protected String targetUsername;
@@ -44,27 +40,34 @@ public class PendingSession {
 
     private PendingSession(UUID creatorId, String creatorUsername,
                         Side creatorSide, FENCode initialLayout, 
-                        boolean isTimed, int durationPerSide, int durationPerMove) {
+                        boolean isTimed, int durationPerSide, int durationPerMove,
+                        boolean isRedFirst) {
         this.sessionId = UUID.randomUUID();
         this.creatorId = creatorId;
         this.creatorUsername = creatorUsername;
         this.targetId = null;
         this.targetUsername = null;
         this.creatorSide = creatorSide;
-        this.initialLayout = initialLayout != null ? initialLayout : FENCode.INITIAL_CODE;
+        initialLayout.fixSide(isRedFirst ? Side.RED : Side.BLACK);
+        this.initialLayout = initialLayout;
         this.isTimed = isTimed;
         this.durationPerSide = durationPerSide;
         this.durationPerMove = durationPerMove;
+        this.isRedFirst = isRedFirst;
         this.invitedTargetIds = ConcurrentHashMap.newKeySet();
     }
 
     public static PendingSession create(UUID creatorId, String creatorUsername,
                                         Side creatorSide, FENCode initialLayout,
-                                        boolean isTimed, int durationPerSide, int durationPerMove) {
+                                        boolean isTimed, int durationPerSide, int durationPerMove,
+                                        boolean isRedFirst) {
         PendingSession pending = sessionByCreator.get(creatorId);
         if (pending != null) return null;
-        return sessionByCreator.put(creatorId, new PendingSession(creatorId, creatorUsername, creatorSide,
-                initialLayout, isTimed, durationPerSide, durationPerMove));
+        pending = new PendingSession(creatorId, creatorUsername, creatorSide,
+                initialLayout, isTimed, durationPerSide, durationPerMove, isRedFirst);
+        sessionByCreator.put(creatorId, pending);
+        pendingSessions.put(pending.sessionId, pending);
+        return pending;
     }
 
     /* Operations */
@@ -138,6 +141,7 @@ public class PendingSession {
             pending.targetId = null;
             pending.targetUsername = null;
             pending.targetReady = false;
+            pending.creatorReady = false;
         }
         sessionByTarget.remove(targetId);
         return true;
@@ -179,9 +183,13 @@ public class PendingSession {
             removeInvitationsFromList(pending);
 
             Session session = new Session(
+                pending.sessionId,
                 pending.getRedPlayerId(),
                 pending.getBlackPlayerId(),
+                pending.getRedPlayerUsername(),
+                pending.getBlackPlayerUsername(),
                 pending.initialLayout,
+                pending.isRedFirst,
                 pending.isTimed,
                 pending.durationPerSide,
                 pending.durationPerMove
@@ -263,6 +271,7 @@ public class PendingSession {
             node.put("is_timed", isTimed);
             node.put("duration_per_side", durationPerSide);
             node.put("duration_per_move", durationPerMove);
+            node.put("is_red_first", isRedFirst);
             if (targetId != null) {
                 node.put("target_id", targetId.toString());
                 node.put("target_username", targetUsername);

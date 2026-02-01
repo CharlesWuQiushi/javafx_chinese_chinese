@@ -1,5 +1,6 @@
 package server;
 
+import client.ServerConfig;
 import io.netty.bootstrap.ServerBootstrap;
 import io.netty.channel.*;
 import io.netty.channel.nio.NioEventLoopGroup;
@@ -29,8 +30,6 @@ public class NettyHttpsServer {
             return;
         }
 
-        SelfSignedCertificate ssc = new SelfSignedCertificate();
-        SslContext sslCtx = SslContextBuilder.forServer(ssc.certificate(), ssc.privateKey()).build();
         bossGroup = new NioEventLoopGroup(1);
         workerGroup = new NioEventLoopGroup();
 
@@ -42,7 +41,6 @@ public class NettyHttpsServer {
                     @Override
                     protected void initChannel(SocketChannel ch) {
                         ChannelPipeline p = ch.pipeline();
-                        p.addLast(sslCtx.newHandler(ch.alloc()));
                         p.addLast(new HttpServerCodec());
                         p.addLast(new HttpObjectAggregator(65536));
                         p.addLast(new HttpRequestHandler());
@@ -52,12 +50,13 @@ public class NettyHttpsServer {
                 .childOption(ChannelOption.SO_KEEPALIVE, true);
 
             ChannelFuture f = b.bind(port).sync();
-            System.out.println("[HTTPS] HTTPS Server started on port " + port);
+            String scheme = "http";
+            System.out.println("[HTTPS] " + scheme.toUpperCase() + " Server started on port " + port);
             System.out.println("[HTTPS] Endpoints:");
-            System.out.println("[HTTPS]   POST https://localhost:" + port + "/register");
-            System.out.println("[HTTPS]   POST https://localhost:" + port + "/login");
-            System.out.println("[HTTPS]   POST https://localhost:" + port + "/sessions");
-            System.out.println("[HTTPS]   POST https://localhost:" + port + "/session");
+            System.out.println("[HTTPS]   POST " + scheme + "://localhost:" + port + "/register");
+            System.out.println("[HTTPS]   POST " + scheme + "://localhost:" + port + "/login");
+            System.out.println("[HTTPS]   POST " + scheme + "://localhost:" + port + "/sessions");
+            System.out.println("[HTTPS]   POST " + scheme + "://localhost:" + port + "/session");
             f.channel().closeFuture().sync();
         } finally {
             shutdown();

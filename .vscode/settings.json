@@ -13,5 +13,6 @@
 		"c:\\Program Files\\Java\\javafx-sdk-25.0.1\\lib\\jfx.incubator.input.jar",
 		"c:\\Program Files\\Java\\javafx-sdk-25.0.1\\lib\\jfx.incubator.richtext.jar"
 	],
-	"java.format.settings.url": "eclipse-formatter.xml"
+	"java.format.settings.url": "eclipse-formatter.xml",
+	"java.debug.settings.onBuildFailureProceed": true
 }
