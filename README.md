@@ -77,8 +77,6 @@ SUSTech CS109 (Java A) 25 Fall 大作业。基于 Java 的中国象棋对战系�
 
 服务端入口为 `server.ServerMain`，会同时启动 HTTP(8443) 和 TCP(9000)。可选参数：`--https-port <port>`, `--tcp-port <port>`
 
----
-
 ### 客户端
 
 入口类：`ui.Main`。使用 Maven JavaFX 插件运行 `javafx:run`，或在 IDE 中直接运行 `ui.Main`。
@@ -116,3 +114,7 @@ HTTP 端点（POST）：
 - 对局类：`GAME_START`、`MOVE`、`UNDO`、`DRAW_REQUEST`、`DRAW_REPLY`、`RESIGN`、`GAME_END`。
 
 事件在 `TcpClient.EventHandler` 回调中分发，GUI 使用 `ClientEventListener` 做 UI 更新。
+
+## Contributors
+
+[Chengrui ZHANG](https://mirrors.sustech.edu.cn/git/12410104) & [Qiushi WU](https://mirrors.sustech.edu.cn/git/12511920).
