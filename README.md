@@ -1,93 +1,118 @@
-# Chinese_Chess
+# Chinese Chess (Xiangqi)
+
+SUSTech CS109 (Java A) 25 Fall 大作业。基于 Java 的中国象棋对战系统，包含：
+- 游戏核心规则引擎（棋盘、棋子、走法、胜负判定）。
+- 服务器：HTTP JSON 接口（注册/登录/对局记录）+ TCP JSON 协议（实时对局）。
+- 客户端：JavaFX 图形界面，以及可复用的 HTTP/TCP 客户端库。
+
+> 当前实现使用明文 HTTP（未启用 TLS）。
 
 
+## 架构
 
-## Getting started
+### 模块
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+- **core/**：纯规则引擎与棋局模型。
+	- `Board`、`Piece*`、`Move*`、`FENCode` 等实现棋盘与走法。
+	- `Verdict` 负责胜负与和棋判断。
+- **session/**：对局状态与动作模型。
+	- `Session` 管理棋局进行状态、历史记录、悔棋与和棋请求。
+	- `Action` 及其子类表示对局动作。
+- **server/**：网络服务与持久化。
+	- Netty HTTP/TCP 服务器、请求处理器。
+	- PostgreSQL 数据访问（用户/对局/动作）。
+	- 会话与连接注册表。
+- **client/**：与服务器通信的客户端库。
+	- `HttpsClient`：注册/登录/历史记录等 HTTP API。
+	- `TcpClient`：实时对局 TCP 协议。
+- **ui/**：JavaFX 图形界面。
+	- FXML + CSS + 控制器（欢迎页、游戏大厅、棋盘）。
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+### 服务端架构
 
-## Add your files
+- **HTTP 服务（端口 8443）**
+	- 负责：注册、登录、查询对局列表、获取对局详情。
+	- 路由入口：`server.HttpRequestHandler`。
+- **TCP 服务（端口 9000）**
+	- 负责：实时对局逻辑（创建对局、邀请、走棋、悔棋、和棋、认输）。
+	- 入口：`server.TcpCommandHandler`。
+- **数据库**
+	- PostgreSQL（表：`users`、`sessions`、`actions`）。
+	- `server.DatabaseManager` 管理连接与建表。
 
-- [ ] [Create](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#create-a-file) or [upload](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#upload-a-file) files
-- [ ] [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
+### 客户端架构
 
-```
-cd existing_repo
-git remote add origin https://mirrors.sustech.edu.cn/git/wu-zhang-chess/chinese_chess.git
-git branch -M main
-git push -uf origin main
-```
+- **GUI 客户端**
+	- JavaFX 应用入口：`ui.Main`。
+	- 页面流转：欢迎页 → 大厅 → 对局。
+- **网络客户端**
+	- `client.HttpsClient`：同步 HTTP 调用。
+	- `client.TcpClient`：长连接 + 心跳 + 事件回调。
+	- UI 监听器：`ui.ClientEventListener`。
 
-## Integrate with your tools
 
-- [ ] [Set up project integrations](https://mirrors.sustech.edu.cn/git/wu-zhang-chess/chinese_chess/-/settings/integrations)
+## 依赖
 
-## Collaborate with your team
+### 构建与运行环境
 
-- [ ] [Invite team members and collaborators](https://docs.gitlab.com/ee/user/project/members/)
-- [ ] [Create a new merge request](https://docs.gitlab.com/ee/user/project/merge_requests/creating_merge_requests.html)
-- [ ] [Automatically close issues from merge requests](https://docs.gitlab.com/ee/user/project/issues/managing_issues.html#closing-issues-automatically)
-- [ ] [Enable merge request approvals](https://docs.gitlab.com/ee/user/project/merge_requests/approvals/)
-- [ ] [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+- **JDK 25**（启用 preview 特性）
+- **Maven**
+- **PostgreSQL**（本地或远程）
 
-## Test and Deploy
+### Maven 依赖（参见 `pom.xml`）
 
-Use the built-in continuous integration in GitLab.
+- Netty（TCP/HTTP）
+- PostgreSQL JDBC
+- SLF4J（日志）
+- Bouncy Castle（SSL 证书相关，但当前未启用 TLS）
+- Jackson（JSON）
+- JavaFX（UI）
 
-- [ ] [Get started with GitLab CI/CD](https://docs.gitlab.com/ee/ci/quick_start/)
-- [ ] [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/ee/user/application_security/sast/)
-- [ ] [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/ee/topics/autodevops/requirements.html)
-- [ ] [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/ee/user/clusters/agent/)
-- [ ] [Set up protected environments](https://docs.gitlab.com/ee/ci/environments/protected_environments.html)
 
-***
+## 用法
 
-# Editing this README
+### 服务端启动
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+默认数据库配置位于 `server.DatabaseManager`。请确保 PostgreSQL 上存在对应用户与数据库，并开放端口。
 
-## Suggestions for a good README
+服务端入口为 `server.ServerMain`，会同时启动 HTTP(8443) 和 TCP(9000)。可选参数：`--https-port <port>`, `--tcp-port <port>`
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+---
 
-## Name
-Choose a self-explaining name for your project.
+### 客户端
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+入口类：`ui.Main`。使用 Maven JavaFX 插件运行 `javafx:run`，或在 IDE 中直接运行 `ui.Main`。
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+客户端默认连接远程服务器。若本地调试，请将 `client.ServerConfig.USE_LOCAL` 设为 `true`，然后使用本地 8443/9000 端口。
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+### 客户端接口
 
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+#### HTTP 接口（`HttpsClient`）
 
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
+- `register(username, password, isGuest)`
+- `login(username, password)`
+- `getSessions(opponent, start, end)`
+- `getSessionDetail(sessionId)`
 
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
+HTTP 端点（POST）：
+- `/register`
+- `/login`
+- `/sessions`
+- `/session`
 
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
+返回 JSON 包含 `success` / `error` 字段。
 
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
+#### TCP 接口（`TcpClient`）
 
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
+典型流程：
+1. `connect(token)` 建立连接并鉴权。
+2. 创建/加入对局：`createPending`、`invite`、`joinPending`。
+3. 对局中：`move`、`undo`、`requestDraw`、`replyDraw`、`resign`。
+4. 同步状态：`getState`。
 
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
+服务端返回事件：
+- 连接类：`CONNECTED`、`RECONNECT_STATE`、`ERROR`、`PONG`。
+- 邀请/准备类：`SESSION_CREATED`、`SESSION_INVITE`、`PLAYER_READY_SET`…
+- 对局类：`GAME_START`、`MOVE`、`UNDO`、`DRAW_REQUEST`、`DRAW_REPLY`、`RESIGN`、`GAME_END`。
 
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
-
-## License
-For open source projects, say how it is licensed.
-
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+事件在 `TcpClient.EventHandler` 回调中分发，GUI 使用 `ClientEventListener` 做 UI 更新。
